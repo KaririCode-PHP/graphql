@@ -1,22 +1,27 @@
 # QD-V433-COMPLIANCE: kariricode/graphql 4.0.0
 
-- **Status: PENDING** (automated gates measured locally; CI run pending)
+- **Status: PASS** (automated gates)
 - **Date:** 2026-11-28
 - **Component:** kariricode/graphql 4.0.0; kariricode/exception ^2.0.2 (2.0.2 locked), kariricode/router ^4.1 (4.1.0 locked), psr/http-message ^2.0 (2.0 locked); kariricode/contract 2.12.1 through the exception package
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; GraphQL October 2021
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
-Every automated gate of §29.1 passes locally (§1). The status turns PASS
-when CI confirms the gates on PHP 8.4 and the suites on PHP 8.5 with the
-lowest dependencies, and FAIL if a gate fails. PASS covers the automated
-gates (G1, G4, G5, G6); G3 needs a second reviewer (§8). No score is
+Every automated gate of §29.1 passes, locally (§1) and in CI: run
+[46148724693](https://github.com/KaririCode-PHP/graphql/actions/runs/46148724693)
+passed the gates on PHP 8.4.28 and the suites on PHP 8.5.13 with the lowest
+dependencies (kariricode/contract 2.11.0, kariricode/exception 2.0.2,
+kariricode/router 4.1.0, psr/http-message 2.0), at `8950087`. The status
+turns FAIL if a gate fails. PASS covers the automated gates (G1, G4, G5,
+G6); G3 needs a second reviewer (§8). No score is
 assigned (E-006). This is the first quality record of the package: the
 4.0 tarball had no gate, and its 115 tests ended with 8 errors and 1
 failure.
 
 ## 1. Gates (Spec V4.3.3 §29.1)
 
-Measured locally on 2026-11-28 (§2).
+Measured locally on 2026-11-28 (§2). CI reported the same tests (463,
+5,599 assertions) and two mutants fewer (1,767 mutants: 1,751 killed, 8
+timed out, 8 escaped; MSI 99.55 %).
 
 | Gate | Command | Budget | Measured | Result |
 |---|---|---|---|---|
