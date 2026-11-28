@@ -1,0 +1,47 @@
+{
+    "name": "kariricode/graphql",
+    "description": "GraphQL execution engine for KaririCode Framework \u2014 parser-agnostic, spec-compliant, with DataLoader batching and Router integration.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "graphql",
+        "php",
+        "kariricode",
+        "query",
+        "api",
+        "schema"
+    ],
+    "homepage": "https://kariricode.org",
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.0"
+    },
+    "suggest": {
+        "kariricode/router": "For protocol-agnostic route registration via GraphQLNormalizer",
+        "kariricode/parser": "For SDL/query parsing \u2014 this engine is parser-agnostic"
+    },
+    "autoload": {
+        "psr-4": {
+            "KaririCode\\GraphQL\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "KaririCode\\GraphQL\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true
+    },
+    "extra": {
+        "arfa": {
+            "level": 1,
+            "version": "1.3"
+        }
+    }
+}
