@@ -1,0 +1,37 @@
+# KaririCode\GraphQL — Documentation
+
+## Architecture
+
+```
+client ─► parser (not in this package) ─► Operation
+                                              │
+Executor::execute(operation, variables, root, context)
+  ├── LimitChecker            depth, field selections         ─┐
+  ├── SelectionValidator      fields, arguments, fragments,    ├─► errors, no data
+  │   ValueValidator          directives, merging, variables   │
+  ├── ValueCoercer            variables                       ─┘
+  └── Run
+        ├── FieldCollector    @skip, @include, fragment conditions
+        ├── ValueCoercer      arguments
+        ├── resolvers         closure, Resolver, default (array, ArrayAccess, public property)
+        ├── completion        non-null, lists, leaves, objects, abstract types
+        └── Queue / Pending   Deferred values, DataLoader batches
+              │
+              └─► ExecutionResult: data + errors (masked unless ClientSafe) ─► onError(Throwable, path)
+
+kariricode/router ◄── GraphQLNormalizer: GRAPHQL_QUERY | GRAPHQL_MUTATION (POST only) | GRAPHQL_SUBSCRIPTION
+```
+
+## Index
+
+| Document | Subject |
+|---|---|
+| [ADR-001](adr/ADR-001-parser-agnostic-execution.md) | Execution over a typed operation model |
+| [ADR-002](adr/ADR-002-router-integration.md) | Router integration over PSR-7 requests carrying an operation |
+| [ADR-003](adr/ADR-003-toolchain-through-kcode.md) | Quality gates through KaririCode Devkit |
+| [ADR-004](adr/ADR-004-error-codes-and-exception-families.md) | Error codes GQL 2600–2699 on the exception families |
+| [ADR-005](adr/ADR-005-masked-resolver-errors.md) | Field errors masked unless ClientSafe, always reported |
+| [ADR-006](adr/ADR-006-deferred-values-and-batching.md) | Deferred values on a per-execution queue; DataLoader batches |
+| [ADR-007](adr/ADR-007-validation-limits-and-the-executed-subset.md) | Validation, limits and what 4.0 executes |
+| [SPEC-001](spec/SPEC-001-graphql-architecture.md) | Component specification |
+| [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

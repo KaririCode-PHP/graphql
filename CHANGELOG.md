@@ -1,0 +1,105 @@
+# Changelog
+
+All notable changes to this package are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package
+follows [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [4.0.0] — 2026-11-28
+
+The first release published from this repository. The 4.0 line was
+developed outside it and delivered as a tarball (2026-03-03), which no
+one could install as a working engine: its tests ended with 8 errors and
+1 failure, and its executor dropped the items of list fields. This
+release keeps the tarball's version and scope — an execution engine that
+leaves parsing to a parser, with DataLoader and router integration — and
+replaces its implementation in the conformance pass to KaririCode
+Specification V4.3.3.
+
+### Spec V4.3.3 conformance (2026-11-28)
+
+**Breaking** (against the tarball)
+
+- The executor runs a typed `Language\Operation` instead of nested
+  selection arrays with `__args` keys; `Executor::execute()` replaces
+  `QueryExecutor::execute()` and takes the operation, the variables, the
+  root value and a context of any type (ADR-001).
+- `Schema\Schema` replaces `GraphQLSchema` and the `Schema` and
+  `TypeRegistry` contracts; it collects the types it reaches, adds the
+  built-in scalars and validates the type system when built
+  (`SchemaException`, 2601–2612).
+- Fields take a list of `Argument`s and a resolver that is a `Closure` or
+  a `Contract\Resolver` with `resolve($source, $arguments, $context,
+  $info)`; types take lists of fields instead of name-keyed maps.
+- Every exception carries a code from block GQL 2600–2699 and implements
+  `Exception\GraphQLException` (ADR-004); the `GraphQLException` class
+  and `ExecutionException`'s variable factories are gone.
+- `GraphQLNormalizer` claims PSR-7 server requests that carry a parsed
+  `Operation` in the attribute `GraphQLNormalizer::ATTRIBUTE`, maps them
+  to the request path, and refuses mutations over GET (ADR-002).
+- `DataLoader::load()` returns a `Deferred` the executor batches;
+  `loadAndGet()`, `get()` and `has()` are gone (ADR-006).
+- `ExecutionContext`, `FieldResolver`, `InMemoryTypeRegistry`,
+  `DirectiveLocation` and `GraphQLError::fromException()` are gone; the
+  default resolver no longer calls `get*()` methods.
+
+**Added**
+
+- Request validation: fields on their types, `__typename`, arguments and
+  required arguments, literal values, leaf and composite selections,
+  fragment conditions, `@skip` and `@include`, field merging, variable
+  definitions and usages (ADR-007).
+- `ExecutionLimits` (depth 15 and 1000 field selections by default),
+  checked before any resolver runs.
+- Variable and argument coercion with defaults, `Undefined` for absent
+  values, `EnumLiteral` for enum literals.
+- Value completion: non-null checks with null propagation, lists of any
+  iterable, scalar and enum serialization, abstract types through
+  `resolveType`, `isTypeOf` or `__typename`, serial mutations.
+- `ScalarType` for custom scalars; the built-in scalars with the
+  coercion rules of the specification (`Type\Scalars`).
+- `EnumType` from a list of names, name => value, `EnumValue`s or a PHP
+  enum (`fromEnum()`).
+- `Contract\ClientSafe` and `onError`: resolver failures are masked
+  unless marked safe, and every field error reaches the callback
+  (ADR-005).
+- `Execution\Deferred` and a per-execution queue; `DataLoader` with
+  `loadMany()`, `prime()`, `clear()`, `clearAll()`, `dispatch()` and
+  `maxBatchSize`.
+- Response errors with `locations` from `Language\Location`, `path` and
+  `extensions.code`.
+- 29 conformance tests over the sources, the manifest and the docs.
+
+**Changed**
+
+- Requires PHP ^8.4, `kariricode/exception` ^2.0.2, `kariricode/router`
+  ^4.1 and `psr/http-message` ^2.0; `composer.lock` is committed and the
+  gates run through KaririCode Devkit (ADR-003).
+
+**Fixed** (defects of the tarball)
+
+- A field of a list type completed its sub-selection against the list
+  itself: `{ users { name } }` answered `{"users": {"name": null}}`.
+- A field with `__args` skipped its sub-selection and returned the whole
+  resolved value, fields the query never selected included.
+- Resolver exception messages went to the client verbatim (SQL errors,
+  paths, secrets).
+- The depth limit applied only while values were non-null, so the test
+  for it failed; it now applies to the document, before execution.
+- Non-null types were never enforced and wrappers inside lists were not
+  completed; arguments got no defaults and variables were never applied.
+- `EnumType` from a list of names (as the README showed) knew none of
+  them; `DataLoader` fetched one key per call and refetched keys whose
+  value was null.
+- `GraphQLNormalizer` duck-typed any object with an `operationType`, and
+  the package did not require the router whose interface it implemented.
+- `Argument` used the string `__NO_DEFAULT__` as its "no default" marker;
+  `DirectiveLocation::fromSdlName()` kept a static cache.
+
+### Tarball (2026-03-03, never published)
+
+The tarball shipped 27 source files, 115 tests (8 errors, 1 failure),
+ADR-001 (parser-agnostic execution), ADR-002 (router integration) and
+SPEC-001, with no lock, no static analysis, no mutation testing and no
+CI. Both ADRs are revised in place by this release.

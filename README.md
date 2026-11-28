@@ -1,115 +1,240 @@
 # KaririCode GraphQL
 
-Parser-agnostic GraphQL execution engine for PHP 8.4+ with spec-compliant type system, depth-limited field resolution, DataLoader batching, and Router V4.1 integration.
+[![CI](https://github.com/KaririCode-PHP/graphql/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/graphql/actions/workflows/ci.yml)
+![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777BB4)
+![GraphQL October 2021](https://img.shields.io/badge/GraphQL-October%202021-E10098)
+![ARFA 1.3 level 1](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)
+![License MIT](https://img.shields.io/badge/license-MIT-green)
 
-## Overview
+GraphQL execution for PHP 8.4 over a typed operation model: a schema
+that is validated when it is built, requests validated against it with
+depth and size limits, variables and arguments coerced to their types,
+values completed with null propagation, Deferred values that let a
+DataLoader batch each level of a query, resolver errors that reach the
+client only when the application marks them safe, and a request
+normalizer for kariricode/router. The engine never parses text: a
+parser builds the operation as values. Part of the KaririCode
+Framework; Spec V4.3.3, ARFA 1.3 level 1.
 
-KaririCode GraphQL separates execution from parsing. The `QueryExecutor` accepts pre-parsed selection arrays and resolves them against a typed schema. Parsing is delegated to `kariricode/parser` or any external GraphQL parser (ARFA 1.3 P4).
+## 1. Features
 
-## Features
+- **Typed operation model** — `Operation`, `Field`, `InlineFragment`,
+  `Directive`, `Variable`, `EnumLiteral`, `VariableDefinition`; values
+  a parser builds, checked for GraphQL name syntax (ADR-001).
+- **Type system** — scalars (the five built-ins and custom ones),
+  enums (from names, values or a PHP enum), objects, interfaces, unions,
+  input objects, list and non-null wrappers; types may be referenced by
+  name before they are defined.
+- **Schema validation when built** — names, field and argument types,
+  interface implementations (covariant fields, equal arguments), union
+  members, empty types; a built schema is valid.
+- **Request validation** — fields, arguments, required arguments, leaf
+  and composite selections, fragment conditions, `@skip` and `@include`,
+  field merging, variable definitions and usages, literal values.
+- **Limits** — depth and number of field selections, checked before
+  anything resolves (ADR-007).
+- **Coercion** — variables and arguments to their types with defaults,
+  results through the scalars' and enums' serialization.
+- **Null propagation** — a failed non-null field nulls its nearest
+  nullable parent, with one error at its path.
+- **Deferred values and DataLoader** — keys requested by one level are
+  fetched in one batch, per request (ADR-006).
+- **Masked errors** — exceptions become "Internal server error." unless
+  they implement `ClientSafe`; every field error reaches `onError`
+  (ADR-005).
+- **Router integration** — `GraphQLNormalizer` maps operations to
+  `GRAPHQL_QUERY`, `GRAPHQL_MUTATION`, `GRAPHQL_SUBSCRIPTION` and
+  refuses mutations over GET (ADR-002).
 
-- **Parser-agnostic** — execution engine accepts pre-parsed AST, not query strings
-- **Full type system** — ObjectType, InterfaceType, UnionType, EnumType, InputObjectType, List/NonNull wrappers
-- **Depth limiting** — configurable max depth with clear error reporting
-- **Partial results** — non-fatal field errors collected alongside resolved data
-- **DataLoader** — batch-loading pattern to solve N+1 queries
-- **Router integration** — `GraphQLNormalizer` bridges to Router V4.1 protocol-agnostic matching
-- **Default resolvers** — property access, getter methods, and array keys (§6.4.1)
-- **Zero external deps** — only `kariricode/contract` required
-
-## Installation
+## 2. Installation
 
 ```bash
 composer require kariricode/graphql
 ```
 
-## Quick Start
+PHP 8.4 or later; the runtime needs `kariricode/exception`,
+`kariricode/router` and `psr/http-message`.
+
+## 3. Quick Start
 
 ```php
-use KaririCode\GraphQL\Definition\FieldDefinition;
+use KaririCode\GraphQL\Definition\{Argument, FieldDefinition};
 use KaririCode\GraphQL\Enum\OperationType;
-use KaririCode\GraphQL\Execution\QueryExecutor;
-use KaririCode\GraphQL\Schema\GraphQLSchema;
-use KaririCode\GraphQL\Type\ObjectType;
+use KaririCode\GraphQL\Execution\Executor;
+use KaririCode\GraphQL\Language\{Field, Operation, Variable, VariableDefinition};
+use KaririCode\GraphQL\Schema\Schema;
+use KaririCode\GraphQL\Type\{ListType, NonNullType, ObjectType};
 
-$schema = new GraphQLSchema(
-    new ObjectType('Query', [
-        'hello' => new FieldDefinition('hello', 'String',
-            resolver: fn () => 'world',
-        ),
-        'user' => new FieldDefinition('user', 'User',
-            resolver: fn ($root, $args) => ['name' => 'Alice', 'email' => 'alice@example.com'],
-        ),
-    ]),
-    types: [
-        'User' => new ObjectType('User', [
-            'name' => new FieldDefinition('name', 'String'),
-            'email' => new FieldDefinition('email', 'String'),
-        ]),
-    ],
-);
+$users = [1 => ['id' => 1, 'name' => 'Ana', 'friends' => [2]], 2 => ['id' => 2, 'name' => 'Bia', 'friends' => [1]]];
 
-$executor = new QueryExecutor($schema, maxDepth: 10);
-$result = $executor->execute(
-    OperationType::Query,
-    ['user' => ['name' => true, 'email' => true]],
-);
-
-// $result->data === ['user' => ['name' => 'Alice', 'email' => 'alice@example.com']]
-```
-
-## Type System
-
-```php
-use KaririCode\GraphQL\Type\{ObjectType, EnumType, InterfaceType, UnionType, InputObjectType, ListType, NonNullType};
-
-// Non-null list of users: [User!]!
-$type = new NonNullType(new ListType(new NonNullType('User')));
-
-// Enum
-$status = new EnumType('Status', ['ACTIVE', 'INACTIVE', 'SUSPENDED']);
-
-// Interface
-$node = new InterfaceType('Node', [
-    'id' => new FieldDefinition('id', 'ID'),
+$user = new ObjectType('User', [
+    new FieldDefinition('id', new NonNullType('ID')),
+    new FieldDefinition('name', 'String'),
+    new FieldDefinition('friends', new ListType('User'), resolver: static fn (array $u): array => array_map(static fn (int $id): array => $users[$id], $u['friends'])),
 ]);
+$schema = new Schema(
+    query: new ObjectType('Query', [
+        new FieldDefinition('user', 'User', [new Argument('id', new NonNullType('ID'))], resolver: static fn (mixed $root, array $args): ?array => $users[(int) $args['id']] ?? null),
+    ]),
+    types: [$user],
+);
+
+// query ($id: ID!) { user(id: $id) { name friends { name } } }
+$operation = new Operation(
+    OperationType::Query,
+    [new Field('user', ['id' => new Variable('id')], [new Field('name'), new Field('friends', selectionSet: [new Field('name')])])],
+    variables: [new VariableDefinition('id', new NonNullType('ID'))],
+);
+
+$result = (new Executor($schema))->execute($operation, variables: ['id' => '1']);
+echo json_encode($result->toResponse(), JSON_THROW_ON_ERROR);
+// {"data":{"user":{"name":"Ana","friends":[{"name":"Bia"}]}}}
 ```
 
-## Router Integration
+## 4. The Operation Model
+
+A parser turns the text of a request into an `Operation`. Argument
+values are literals: null, booleans, numbers, strings, lists, maps for
+input objects, `EnumLiteral` for enum values and `Variable` for
+variables. A named fragment spread becomes an `InlineFragment` with the
+fragment's type condition. A `Location` on a field gives errors their
+`locations`.
 
 ```php
-use KaririCode\GraphQL\Integration\GraphQLNormalizer;
+// { search { __typename ... on Post { title } } }
+new Field('search', selectionSet: [new Field('__typename'), new InlineFragment([new Field('title')], typeCondition: 'Post')]);
 
-$normalizer = new GraphQLNormalizer('/graphql');
-
-// Register routes
-$router->route('GRAPHQL_QUERY', '/graphql', $queryHandler);
-$router->route('GRAPHQL_MUTATION', '/graphql', $mutationHandler);
+// users(filter: {role: ADMIN, first: $n}) @include(if: $withUsers) { id }
+new Field('users', ['filter' => ['role' => new EnumLiteral('ADMIN'), 'first' => new Variable('n')]], [new Field('id')], directives: [new Directive('include', ['if' => new Variable('withUsers')])]);
 ```
 
-## Error Handling
+## 5. Types and Schema
 
-| Exception | When |
-|---|---|
-| `ExecutionException::maxDepthExceeded()` | Query depth exceeds limit |
-| `ExecutionException::fieldResolutionFailed()` | Resolver threw an exception |
-| `GraphQLException::typeNotFound()` | Type reference unresolvable |
-| `GraphQLException::schemaValidation()` | Invalid schema definition |
+```php
+$node = new InterfaceType('Node', [new FieldDefinition('id', new NonNullType('ID'))]);
+$role = EnumType::fromEnum('Role', Role::class);            // or new EnumType('Role', ['ADMIN', 'GUEST'])
+$post = new ObjectType('Post', [
+    new FieldDefinition('id', new NonNullType('ID')),
+    new FieldDefinition('title', new NonNullType('String')),
+], interfaces: ['Node'], isTypeOf: static fn (mixed $value): bool => $value instanceof PostRow);
+$filter = new InputObjectType('PostFilter', [new Argument('author', 'ID'), new Argument('first', 'Int', defaultValue: 10)]);
+$search = new UnionType('SearchResult', ['User', 'Post']);
+$date = new ScalarType('Date', serializer: $toIso, parser: $fromIso);
 
-## Testing
-
-```bash
-./vendor/bin/phpunit
+$schema = new Schema(query: $query, mutation: $mutation, types: [$node, $role, $post, $filter, $search, $date]);
 ```
 
-## Documentation
+A field without a resolver reads the key of its name from an array or
+`ArrayAccess` source, or the public property of its name from an
+object; it never calls a method (ADR-001). An interface or union finds
+the object type of a value through `resolveType`, the possible types'
+`isTypeOf`, or a `__typename` key or property. The schema throws
+`SchemaException` for a rule it breaks.
 
-| Document | Location |
+## 6. Execution
+
+```php
+$executor = new Executor(
+    $schema,
+    new ExecutionLimits(maxDepth: 10, maxFields: 500),
+    onError: static fn (\Throwable $e, array $path) => $logger->error($e->getMessage(), ['path' => $path]),
+);
+$result = $executor->execute($operation, variables: $request['variables'] ?? [], rootValue: null, context: $context);
+```
+
+`execute()` does not throw. A request that fails validation or variable
+coercion has `errors` and no `data`; an executed one has `data`, with
+null and an error where a field failed. Mutation root fields run one
+after another.
+
+## 7. Deferred Values and DataLoader
+
+```php
+$users = new DataLoader(static fn (array $ids): array => $repository->findByIds($ids)); // [id => user]
+$author = new FieldDefinition('author', 'User', resolver: static fn (array $post): Deferred => $users->load($post['authorId']));
+```
+
+The executor runs Deferred values after every field of the level has
+been resolved, so the authors of all posts load in one call. Results
+are cached per loader: create the loaders per request, in the context.
+
+## 8. Errors in Responses
+
+| Code (`extensions.code`) | When |
 |---|---|
-| ADR-001: Parser-Agnostic Execution | `docs/adr/ADR-001-parser-agnostic-execution.md` |
-| ADR-002: Router Integration | `docs/adr/ADR-002-router-integration.md` |
-| SPEC-001: Architecture | `docs/spec/SPEC-001-graphql-architecture.md` |
+| `GRAPHQL_VALIDATION_FAILED` | the operation breaks a validation rule or a limit |
+| `BAD_USER_INPUT` | a variable or argument does not coerce |
+| `INTERNAL_SERVER_ERROR` | a resolver failed, a value did not serialize, a non-null field was null |
+| your own | a `ClientSafe` exception's `extensions()` |
 
-## License
+```php
+final class PostNotFound extends DomainException implements ClientSafe
+{
+    public function clientMessage(): string { return 'Post not found.'; }
+    public function extensions(): array { return ['code' => 'NOT_FOUND']; }
+}
+```
 
-MIT License. See [LICENSE](LICENSE) for details.
+## 9. Exceptions
+
+Every exception implements `GraphQLException` and carries a `GqlCode`;
+messages start with `[GQL_<code>]`.
+
+| Class | Family | Codes |
+|---|---|---|
+| `SchemaException` | Configuration | 2601–2612: names, duplicate or unknown types, members, empty types, input and output types, union members, interfaces, implementations, nested non-null |
+| `InvalidOperationException` | Validation | 2630 name syntax, 2631 empty selection set, 2632 location |
+| `CoercionException` (ClientSafe) | Validation | 2640 invalid input, 2641 invalid output, 2642 null for a non-null field |
+| `ExecutionException` | Runtime | 2650 a batch function returned no array |
+| `UnsupportedRequestException` | Validation | 2680 a request the normalizer does not claim |
+| `ConfigurationException` | Configuration | 2690 a setting out of range |
+
+## 10. Router Integration
+
+```php
+$routes->route([OperationType::Query->routerMethod(), OperationType::Mutation->routerMethod()], '/graphql', $handler);
+
+// in the middleware that parsed the body:
+$request = $request->withAttribute(GraphQLNormalizer::ATTRIBUTE, $operation);
+$normalized = (new GraphQLNormalizer())->normalize($request); // GRAPHQL_QUERY /graphql
+```
+
+A mutation is claimed only from POST.
+
+## 11. Security
+
+Depth and size limits before any resolver; no introspection; resolver
+messages masked unless `ClientSafe`; output errors name the type of a
+value, never the value; inputs echoed in errors are cut short; mutations
+refused over GET by the normalizer; DataLoader caches scoped to the
+instance. See [SECURITY.md](SECURITY.md) for the threat model.
+
+## 12. Not in 4.0
+
+Subscriptions are rejected (the router method exists), introspection
+(`__schema`, `__type`) is not offered, named fragments arrive expanded
+by the parser, custom directives other than `@skip` and `@include` are
+rejected, interfaces cannot implement interfaces, and field merging is
+checked for names and arguments only (ADR-007).
+
+## 13. Architecture and Quality
+
+```
+Executor::execute(operation, variables, root, context)
+  ├── OperationValidator     limits, then the rules of §5     → errors, no data
+  ├── ValueCoercer           variables                         → errors, no data
+  └── Run                    collect, resolve, complete, Deferred queue
+        └── ExecutionResult  data + field errors (masked unless ClientSafe)
+```
+
+ADRs in [docs/adr](docs/adr), the specification in
+[docs/spec/SPEC-001-graphql-architecture.md](docs/spec/SPEC-001-graphql-architecture.md).
+The gates of KaririCode Specification V4.3.3 §29.1 run through
+KaririCode Devkit (`composer check`, `composer security`); the measured
+results are in
+[docs/quality/QD-V433-COMPLIANCE.md](docs/quality/QD-V433-COMPLIANCE.md),
+and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run them.
+
+## 14. License
+
+MIT © Walmir Silva. See [LICENSE](LICENSE).

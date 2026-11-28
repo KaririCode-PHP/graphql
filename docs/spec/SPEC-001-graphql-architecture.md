@@ -1,147 +1,185 @@
-# SPEC-001: GraphQL Architecture Specification
+# SPEC-001: KaririCode\GraphQL 4.0
 
-## Version
+- **Version:** 4.0.0
+- **Standards:** KaririCode Specification V4.3.3; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; GraphQL October 2021
+- **Error code block:** GQL 2600–2699 (ADR-004)
 
-4.0.0 — 2026-03-03
+## 1. Purpose
 
-## Abstract
+Execute GraphQL queries and mutations against a schema the application
+defines: validate the schema once, validate each operation with limits,
+coerce its variables and arguments, resolve and complete its fields with
+null propagation and batched Deferred values, and answer with data and
+errors that never carry internal detail. Parsing is not part of the
+package (ADR-001).
 
-KaririCode\GraphQL is a parser-agnostic GraphQL execution engine for PHP 8.4+. It provides schema definition, type system, field resolution, error collection, and Router V4.1 integration. Parsing is delegated to kariricode/parser or any external GraphQL parser.
-
----
-
-## 1. Architecture Overview
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                       QueryExecutor                                  │
-│  execute(operation, selections, variables, rootValue, context)       │
-│                                                                     │
-│  ┌───────────────────┐  ┌───────────────────┐  ┌────────────────┐  │
-│  │   FieldResolver    │  │  ExecutionContext   │  │  GraphQLError   │  │
-│  │  explicit/default  │  │  schema+vars+ctx   │  │  error collect  │  │
-│  └───────────────────┘  └───────────────────┘  └────────────────┘  │
-└─────────────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────────────┐
-│                        Schema Layer                                  │
-│  GraphQLSchema → TypeRegistry → ObjectType, InterfaceType, etc.     │
-└─────────────────────────────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────────────┐
-│                     Integration                                      │
-│  GraphQLNormalizer → Router V4.1 (GRAPHQL_QUERY, GRAPHQL_MUTATION)  │
-└─────────────────────────────────────────────────────────────────────┘
-```
-
-### Execution Flow
+## 2. Architecture
 
 ```
-1. QueryExecutor::execute(operation, selections, variables)
-2. Resolve root type from schema (Query, Mutation, Subscription)
-   2a. Missing root type → ExecutionResult::error()
-3. resolveFields(rootType, rootValue, selections, context, depth=0)
-   3a. For each field in selections:
-       - Lookup FieldDefinition on ObjectType
-       - Missing field → collect GraphQLError, continue
-       - Resolve via FieldResolver (explicit resolver or default)
-       - Nested selections → resolveNamedType() to unwrap wrappers
-       - Recurse into child ObjectType
-       - Exception → collect error, set field to null
-   3b. Depth exceeds maxDepth → throw ExecutionException
-4. Return ExecutionResult (success | partial | error)
+src/
+├── Contract/      Type, NamedType, InputType, OutputType, LeafType, CompositeType, AbstractType, Resolver, ClientSafe
+├── DataLoader/    DataLoader
+├── Definition/    FieldDefinition, Argument, EnumValue, Undefined
+├── Enum/          OperationType, ScalarTypeName
+├── Error/         GraphQLError, ValuePrinter
+├── Exception/     GqlCode, the marker GraphQLException and six final exceptions
+├── Execution/     Executor, ExecutionLimits, ExecutionResult, ResolveInfo, Deferred; Run, FieldCollector, ValueCoercer,
+│                  VariableValues, Pending, Queue, Position, Scope, Bubble (internal)
+├── Integration/   GraphQLNormalizer
+├── Language/      Operation, Field, InlineFragment, Directive, Variable, EnumLiteral, VariableDefinition, Location, Selection, Name
+├── Schema/        Schema; TypeCollector, SchemaValidator, TypeComparator (internal)
+├── Type/          ScalarType, EnumType, ObjectType, InterfaceType, UnionType, InputObjectType, ListType, NonNullType;
+│                  Scalars, Members, Notation
+└── Validation/    OperationValidator, LimitChecker, SelectionValidator, ValueValidator, VariableValidator, MergeChecker,
+                   Duplicates, Context, VariableUsage
 ```
-
----
-
-## 2. Type System
-
-| Type | Role | Spec Reference |
-|---|---|---|
-| `ObjectType` | Named type with field definitions and resolvers | §3.6 |
-| `InterfaceType` | Abstract type defining shared fields | §3.7 |
-| `UnionType` | Union of named object types | §3.8 |
-| `EnumType` | Enumeration of allowed values | §3.9 |
-| `InputObjectType` | Structured input arguments | §3.10 |
-| `ListType` | Wrapper: list of inner type `[T]` | §3.11 |
-| `NonNullType` | Wrapper: non-nullable `T!` | §3.11 |
-
-### Wrapper Unwrapping
-
-`QueryExecutor::resolveNamedType()` recursively unwraps `NonNullType` and `ListType` via their `ofType` property (not method) to find the underlying named type for nested field resolution.
-
----
 
 ## 3. Contracts
 
-| Interface | Responsibility |
+| Contract | Members | Implementations |
+|---|---|---|
+| Type | — | every type, named or wrapper |
+| NamedType | `$name`, `$description` | scalars, enums, objects, interfaces, unions, input objects |
+| InputType / OutputType | — | input: scalars, enums, input objects, wrappers; output: scalars, enums, objects, interfaces, unions, wrappers |
+| LeafType | `serialize()`, `parseValue()` | ScalarType, EnumType |
+| CompositeType | — | ObjectType, InterfaceType, UnionType |
+| AbstractType | `$resolveType` | InterfaceType, UnionType |
+| Resolver | `resolve($source, $arguments, $context, $info)` | application classes |
+| ClientSafe | `clientMessage()`, `extensions()` | CoercionException, application exceptions |
+
+## 4. Schema
+
+`new Schema(query, mutation?, subscription?, types)` collects the named
+types reachable from the roots and `types` (fields, arguments,
+interfaces, union members, input fields), adds the built-in scalars not
+defined, resolves name references and validates (`SchemaException`):
+
+| Rule | Code |
 |---|---|
-| `Schema` | `rootTypeFor(OperationType)`, `type(name)`, `types()` |
-| `TypeRegistry` | `register(name, type)`, `get(name)`, `has(name)` |
-| `Resolver` | `__invoke(rootValue, args, context, info): mixed` |
+| names follow `[_A-Za-z][_0-9A-Za-z]*`; no `__` prefix; enum values not true, false, null | 2601, 2602 |
+| one instance per type name; every referenced name defined | 2603, 2604 |
+| distinct field, argument, interface, union member and enum value names | 2605 |
+| objects, interfaces, input objects have fields; enums values; unions members | 2606 |
+| field types are output types; argument and input field types are input types | 2607, 2608 |
+| union members are object types; implemented types are interfaces | 2609, 2610 |
+| an object implements each interface field with a covariant type, its arguments with equal types, and adds no required argument | 2611 |
+| a non-null type does not wrap a non-null type | 2612 |
 
----
+## 5. Request Lifecycle
 
-## 4. Field Resolution (§6.4.1)
+`Executor::execute(Operation, variables, rootValue, context)`:
 
-`FieldResolver` follows the GraphQL spec resolution order:
+1. `LimitChecker`: depth ≤ `maxDepth` (root fields are level 1, inline
+   fragments add none) and field selections ≤ `maxFields`; on failure,
+   only these errors.
+2. Subscriptions are rejected; the root type of the operation must exist.
+3. `VariableValidator::definitions`, `SelectionValidator` (with
+   `ValueValidator` and `MergeChecker`), `VariableValidator::usages`;
+   any error → `ExecutionResult::rejected` (no `data`).
+4. `ValueCoercer::variables` (§6.1.2): defaults, required variables,
+   input coercion; any error → rejected with `BAD_USER_INPUT`.
+5. `Run::execute`: root fields collected (`FieldCollector`, §6.3.2),
+   executed in order (serially for mutations); each field: arguments
+   coerced (§6.4.1), resolver called (closure, `Resolver`, or the
+   default: array key, `ArrayAccess` offset, public property), value
+   completed (§6.4.3).
+6. The queue of Deferred values drains; `ExecutionResult::executed`.
 
-1. Explicit resolver callable on `FieldDefinition` → invoke with (rootValue, args, context, info)
-2. Object property access on rootValue
-3. Getter method (`getName()` convention) on rootValue
-4. Array key access on rootValue
-5. Return null
+## 6. Value Completion
 
----
-
-## 5. Error Model
-
-### GraphQLError
-
-Spec-compliant error object with message, path, locations, and extensions. Collected during execution — non-fatal field errors produce partial results.
-
-### ExecutionException
-
-| Factory | When |
+| Type | Completion |
 |---|---|
-| `maxDepthExceeded(depth)` | Query depth exceeds configured limit |
-| `fieldResolutionFailed(field, type)` | Resolver threw an exception |
-| `invalidVariableType(var, expected)` | Variable type mismatch |
-| `missingRequiredVariable(var)` | Required variable not provided |
+| any, value is a Throwable | thrown |
+| any, value is a Deferred | queued; completed when it runs |
+| NonNull | inner completed; null → `CoercionException` 2642 |
+| null | null |
+| List | each item of an iterable completed with its index in the path; not iterable → 2641 |
+| Scalar, Enum | `serialize()` |
+| Object | `isTypeOf` checked when set; sub-selections of all merged fields collected and executed |
+| Interface, Union | `resolveType`, else the possible types' `isTypeOf`, else `__typename` of the value; must be a possible object type |
 
-### GraphQLException
+A failure at a position is recorded once (masked unless ClientSafe,
+ADR-005) and the position becomes null; a non-null position passes the
+null to its parent (`Bubble`), up to `data`.
 
-| Factory | When |
+## 7. Coercion
+
+| Input | Variables (JSON values) | Literals |
+|---|---|---|
+| NonNull | null rejected | null rejected; a variable passes its value |
+| List | a non-list is a list of one | a non-list is a list of one; absent variables in items are null |
+| Input object | a map; unknown fields rejected; defaults; required fields | the same; absent variables leave the field to its default |
+| Enum | a name string | an `EnumLiteral` |
+| Scalar | `parseValue()` | `parseValue()`; an `EnumLiteral` is rejected |
+
+Built-in scalars (`Type\Scalars`): Int is 32-bit; results accept what
+converts without loss (an integral float, an integer string, a boolean
+for Int), inputs only their own kind (an integral float for Int, an
+integer for ID).
+
+## 8. Errors in Responses
+
+| `extensions.code` | Source |
 |---|---|
-| `schemaValidation(message)` | Schema definition error |
-| `typeNotFound(typeName)` | Type reference cannot be resolved |
+| `GRAPHQL_VALIDATION_FAILED` | LimitChecker, OperationValidator |
+| `BAD_USER_INPUT` | variable coercion; argument coercion at run time |
+| `INTERNAL_SERVER_ERROR` | masked exceptions, output coercion, null for non-null |
+| application-defined | `ClientSafe::extensions()` |
 
----
+Responses: `errors` first when present, then `data` when executed.
+`locations` come from `Field::$location`; `path` lists keys and indexes.
 
-## 6. DataLoader
+## 9. Exceptions
 
-`DataLoader` implements the batch-loading pattern to solve the N+1 query problem. Resolvers enqueue keys; the loader batches them into a single fetch when the event loop ticks.
+| Code | Class | Family | Meaning |
+|---|---|---|---|
+| 2601–2612 | SchemaException | Configuration | type system rules (§4) |
+| 2630 | InvalidOperationException | Validation | a name outside the syntax |
+| 2631 | InvalidOperationException | Validation | an empty selection set |
+| 2632 | InvalidOperationException | Validation | a location before 1:1 |
+| 2640 | CoercionException | Validation, ClientSafe | an input value its type rejects |
+| 2641 | CoercionException | Validation, ClientSafe | a result its type cannot serialize |
+| 2642 | CoercionException | Validation, ClientSafe | null for a non-null field |
+| 2650 | ExecutionException | Runtime | a batch function returned no array |
+| 2680 | UnsupportedRequestException | Validation | a request the normalizer does not claim |
+| 2690 | ConfigurationException | Configuration | a setting out of range |
 
----
+## 10. DataLoader and the Queue
 
-## 7. Router Integration
+`load(key)` queues a key unless known and returns a Deferred; the first
+Deferred of the loader to run fetches every queued key, in chunks of
+`maxBatchSize`; `loadMany()`, `prime()`, `clear()`, `clearAll()`,
+`dispatch()`, `pending()`. Keys follow PHP array keys. The executor's
+queue is per execution; `Pending` reactions are queue jobs (ADR-006).
 
-`GraphQLNormalizer` maps `OperationType` → synthetic router method:
+## 11. ARFA 1.3 and Spec V4.3.3
 
-| OperationType | Router Method |
+| Rule | How |
 |---|---|
-| Query | `GRAPHQL_QUERY` |
-| Mutation | `GRAPHQL_MUTATION` |
-| Subscription | `GRAPHQL_SUBSCRIPTION` |
+| P1 immutable state | types, definitions, the operation model, errors, results and limits are final readonly |
+| P2 flow | validate → coerce → resolve → complete; Deferred values compose through Pending |
+| P4 protocol agnosticism | no parser, no HTTP in the engine; the router through `Integration\` only |
+| P5 observability | coded exceptions; every field error reaches `onError` with its path |
+| E-003 pure enums | OperationType, ScalarTypeName, Undefined and Bubble are pure; GqlCode is backed for `getCode()` |
+| §13, §17, §29, §30, §32 | checked by the conformance suite and the gates (ADR-003) |
 
-All operations route to the configured endpoint (default `/graphql`).
+## 12. File Inventory
 
----
-
-## 8. ARFA 1.3 Compliance
-
-| Principle | Implementation |
+| Directory | Files |
 |---|---|
-| P1 (Immutable State) | All types, definitions, errors are `final readonly` |
-| P2 (Reactive Flow) | Execution pipeline: resolve → collect → coerce per field |
-| P4 (Protocol Agnosticism) | Parser-agnostic executor, Router via GraphQLNormalizer |
+| src/Contract | 9 |
+| src/DataLoader | 1 |
+| src/Definition | 4 |
+| src/Enum | 2 |
+| src/Error | 2 |
+| src/Exception | 8 |
+| src/Execution | 14 |
+| src/Integration | 1 |
+| src/Language | 10 |
+| src/Schema | 4 |
+| src/Type | 11 |
+| src/Validation | 9 |
+| tests/Unit | 21 |
+| tests/Integration | 1 |
+| tests/Conformance | 2 |
+| tests/Support | 2 |

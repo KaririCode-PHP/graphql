@@ -1,0 +1,91 @@
+# Security Policy — kariricode/graphql
+
+Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
+level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
+Specification V4.3.3 §20–§24 and §32.
+
+## Reporting a vulnerability
+
+E-mail **walmir.silva@kariricode.org** with a description, the affected
+version and a minimal reproduction. Do not open a public issue for
+vulnerabilities. The fix timeline is agreed per report.
+
+## Supported Versions
+
+| Version | Status |
+|---|---|
+| 4.0.0 | Supported once tagged; QD-V433 record in `docs/quality/QD-V433-COMPLIANCE.md` |
+
+## Threat Model
+
+The package executes operations a client sends against a schema the
+application defines. The schema, the resolvers and the configuration
+are trusted; the operation and its variables come from the client and
+are not: the client chooses which fields, how deep, with which
+arguments, and it reads every message the response carries. The threats
+are an operation that makes the server do unbounded work, a response
+that leaks internal detail or data the client did not ask for, input
+that reaches resolvers without being checked, a mutation triggered
+across sites, and data cached for one request that serves another.
+
+```
+client ─► parser ─► Operation ─► OperationValidator ─► ValueCoercer ─► Run ─► resolvers
+          (text)     (values)     limits, rules        variables        coercion, completion
+                                  ▲                                     errors masked unless ClientSafe
+          router: GraphQLNormalizer refuses mutations over GET          onError(Throwable, path)
+```
+
+| Threat | Control in this package | Residual risk | ASVS 5.0 |
+|---|---|---|---|
+| Deep or wide operations exhausting the server | `ExecutionLimits` bounds nesting depth and the number of field selections; checked before any resolver, and the measurement stops at the limits | List sizes are the resolvers' to bound (a `first` argument); the parser must bound the text it reads | V4.3.1 |
+| Schema discovery | No introspection (`__schema`, `__type` fail validation) | `__typename` is answered; field names appear in validation messages for fields the client wrote | V4.3.2 |
+| Internal detail in error messages | Exceptions that are not `ClientSafe` become "Internal server error."; output coercion errors name the type of a value, never the value; validation messages quote only what the client sent, cut at 64 characters | A `ClientSafe` message is the application's responsibility | V16.5.1 |
+| Data the client did not select | Results are completed field by field from the selection set; a resolver that returns more is cut to what was asked | Resolvers decide what each field may read; authorization is theirs | V8 |
+| Unchecked input reaching resolvers | Variables and arguments are coerced to their declared types before resolvers run: unknown input fields, wrong scalars, nulls in non-null positions are rejected; custom scalar parse failures are masked | Business rules on values (ranges, ownership) stay with the resolvers | V2.2 |
+| Mutations triggered across sites | `GraphQLNormalizer` claims a mutation only from POST | Content-type and CSRF checks for POST belong to the HTTP layer | V3.5 |
+| One request's data serving another | `DataLoader` caches per instance; no static state anywhere in the package | Applications must create loaders per request | V8 |
+| A broken schema serving requests | `Schema` validates the type system when built and throws `SchemaException` | — | V13 |
+
+## ASVS 5.0
+
+Level 2 is the target. The controls above map to these tests:
+
+| Control | Test |
+|---|---|
+| Depth and size limits, before resolvers | `LimitCheckerTest`, `ExecutorTest::limitsApplyBeforeAnyResolverRuns`, `BlogApiTest::anAbusiveQueryIsRejectedBeforeAnyLoad` |
+| No introspection | `OperationValidatorTest::selectionErrorsAreReported` (introspection cases) |
+| Masked resolver errors, reported to onError | `ExecutorTest::aFieldErrorBecomesNullWithAnErrorAtItsPath`, `aClientSafeExceptionShowsItsOwnMessageAndExtensions` |
+| Output errors carry no values | `ScalarsTest::serializeRejectsWhatWouldLoseInformation` |
+| Only selected fields reach the response | `ExecutorTest::fieldsResolveInDocumentOrderWithAliases`, `BlogApiTest` |
+| Input coerced before resolvers | `ValueCoercerTest`, `OperationValidatorTest::literalArgumentValuesAreCheckedAgainstTheirTypes` |
+| Mutations only over POST | `GraphQLNormalizerTest::otherRequestsAreLeftToOtherNormalizers` |
+| Per-request caches | `DataLoaderTest`, the conformance rule on static state |
+| No secrets committed | `tools/secret-scan.php` and its self-test |
+
+## Supply Chain
+
+- Runtime dependencies are `kariricode/exception` (which builds on
+  `kariricode/contract`), `kariricode/router` and `psr/http-message`;
+  no HTTP client, no parser, no network access.
+- `composer.lock` is committed, resolved from Packagist with a clean
+  Composer home, with no path repository.
+- `composer security` validates the manifest and the lock, audits the
+  runtime lock and the toolchain lock (`.kcode/composer.lock`) for
+  advisories, and scans the tree for secrets.
+- `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build
+  artifact.
+- The toolchain is pinned in `devkit.php`; CI installs kcode with a
+  verified checksum, pins every action by its full commit SHA and runs
+  the dependency review on pull requests.
+- Release tags are created by the maintainer (Spec V4.3.3 §32).
+
+## Hardening checklist for applications
+
+- Set `ExecutionLimits` to what your clients need, and bound list sizes
+  in resolvers with arguments such as `first`.
+- Bound the size of the request body before parsing it.
+- Create DataLoaders per request, in the context.
+- Pass `onError` and log what it receives; throw `ClientSafe`
+  exceptions only with messages meant for clients.
+- Check authorization in resolvers; the engine only checks types.
+- Register mutation routes for POST bodies with a JSON content type.
