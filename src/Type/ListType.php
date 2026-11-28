@@ -4,22 +4,36 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Type;
 
+use KaririCode\GraphQL\Contract\InputType;
+use KaririCode\GraphQL\Contract\OutputType;
+use KaririCode\GraphQL\Contract\Type;
+
+// ── Type: ListType ───────────────────────────────────────────────────
+// A wrapper: a list of the wrapped type.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * GraphQL list type wrapper (GraphQL spec §3.11).
+ * Wraps a type (or the name of one) as a list. A list field's resolver
+ * returns any iterable; each item is completed as the wrapped type with
+ * its index in the path. An input value that is not a list is coerced as
+ * a list of one item.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: none; whether the list is an input or output type
+ * follows the wrapped type, which the schema checks.
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value.
  *
- * Wraps any type to indicate a list of that type.
- * SDL notation: [Type]
+ * Side effects: none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Wrapping-Types
+ * Example:
+ *
+ *     new ListType(new NonNullType('String')); // [String!]
+ *
+ * References: GraphQL October 2021 §3.11 (list).
  */
-final readonly class ListType
+final readonly class ListType implements InputType, OutputType
 {
     public function __construct(
-        public object|string $ofType,
-    ) {
-    }
+        public Type|string $ofType,
+    ) {}
 }

@@ -4,104 +4,191 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\DataLoader;
 
+use Closure;
+use KaririCode\GraphQL\Exception\ConfigurationException;
+use KaririCode\GraphQL\Exception\ExecutionException;
+use KaririCode\GraphQL\Execution\Deferred;
+use Throwable;
+
+// ── DataLoader: DataLoader ───────────────────────────────────────────
+// Batches the keys a level of fields asks for into one fetch.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Batch data loader for solving N+1 queries (DataLoader pattern).
+ * Collects the keys requested through load() and fetches them together:
+ * load() queues the key and returns a Deferred; the executor runs the
+ * Deferred values after every field of the level has been resolved, and
+ * the first one to run calls the batch function once with every queued
+ * key (in chunks of `maxBatchSize`). The batch function returns an array
+ * keyed by the requested keys; a missing key loads null and a Throwable
+ * value fails that key alone. Results and failures are cached until
+ * clear() or clearAll(), so a key is fetched once per loader. Keys follow
+ * PHP array keys: "1" and 1 are the same key.
  *
- * ARFA 1.3 P2 (Reactive Flow Composition): collects individual load
- * requests during execution, then dispatches a single batch load.
+ * Preconditions: `maxBatchSize` is at least 1 (ConfigurationException
+ * otherwise); create loaders per request, so one user's data never
+ * serves another's.
  *
- * Spec V4.0: final class.
+ * Thread-safety: caches per instance; one instance per request.
  *
- * The DataLoader accumulates keys during field resolution and
- * dispatches a single batch load via the user-supplied batch function.
- * Results are cached per-request to avoid redundant loads.
+ * Side effects: calls the batch function.
  *
- * @see https://github.com/graphql/dataloader
+ * Example:
+ *
+ *     $users = new DataLoader(static fn (array $ids): array => $repository->findByIds($ids)); // [id => User]
+ *     $author = new FieldDefinition('author', 'User', resolver: static fn (array $post): Deferred => $users->load($post['authorId']));
+ *
+ * References: ADR-006; the DataLoader pattern (graphql/dataloader).
  */
 final class DataLoader
 {
-    /** @var array<string|int, mixed> Per-request cache */
-    private array $cache = [];
+    /** @var array<array-key, mixed> */
+    private array $values = [];
 
-    /** @var list<string|int> Pending keys */
-    private array $pending = [];
+    /** @var array<array-key, Throwable> */
+    private array $failures = [];
 
-    /**
-     * @param callable(list<string|int>): array<string|int, mixed> $batchFn
-     */
+    /** @var array<array-key, true> */
+    private array $queued = [];
+
+    /** @var positive-int */
+    private readonly int $maxBatchSize;
+
+    /** @param Closure(list<array-key>): mixed $batch returns array<key, value> for the keys given */
     public function __construct(
-        private readonly mixed $batchFn,
+        private readonly Closure $batch,
+        int $maxBatchSize = 100,
     ) {
+        if ($maxBatchSize < 1) {
+            throw ConfigurationException::invalidSetting('DataLoader', 'maxBatchSize must be at least 1');
+        }
+
+        $this->maxBatchSize = $maxBatchSize;
     }
 
-    /**
-     * Queue a key for batch loading.
-     */
-    public function load(string|int $key): void
+    public function load(int|string $key): Deferred
     {
-        if (!isset($this->cache[$key]) && !in_array($key, $this->pending, true)) {
-            $this->pending[] = $key;
+        $this->enqueue($key);
+
+        return new Deferred(fn(): mixed => $this->settle($key));
+    }
+
+    /** @param list<int|string> $keys */
+    public function loadMany(array $keys): Deferred
+    {
+        foreach ($keys as $key) {
+            $this->enqueue($key);
+        }
+
+        return new Deferred(fn(): array => array_map($this->settle(...), $keys));
+    }
+
+    /** Caches a value without fetching it; a key already known keeps its value. */
+    public function prime(int|string $key, mixed $value): void
+    {
+        if (!$this->isKnown($key)) {
+            $this->values[$key] = $value;
+            unset($this->queued[$key]);
         }
     }
 
-    /**
-     * Dispatch pending keys through the batch function.
-     */
+    public function clear(int|string $key): void
+    {
+        unset($this->values[$key], $this->failures[$key]);
+    }
+
+    public function clearAll(): void
+    {
+        $this->values = [];
+        $this->failures = [];
+    }
+
+    /** Fetches every queued key now; the executor's Deferred values do it on their own. */
     public function dispatch(): void
     {
-        if ($this->pending === []) {
+        $keys = array_keys($this->queued);
+        $this->queued = [];
+
+        foreach (array_chunk($keys, $this->maxBatchSize) as $chunk) {
+            $this->fetch($chunk);
+        }
+    }
+
+    /** Keys waiting for the next batch. */
+    public function pending(): int
+    {
+        return count($this->queued);
+    }
+
+    private function enqueue(int|string $key): void
+    {
+        if (!$this->isKnown($key)) {
+            $this->queued[$key] = true;
+        }
+    }
+
+    private function isKnown(int|string $key): bool
+    {
+        return array_key_exists($key, $this->values) || array_key_exists($key, $this->failures);
+    }
+
+    /** @param list<array-key> $keys */
+    private function fetch(array $keys): void
+    {
+        try {
+            /** @var mixed $results */
+            $results = ($this->batch)($keys);
+        } catch (Throwable $error) {
+            $this->fail($keys, $error);
+
             return;
         }
 
-        $keys = $this->pending;
-        $this->pending = [];
+        if (is_array($results)) {
+            $this->store($keys, $results);
 
-        $results = ($this->batchFn)($keys);
+            return;
+        }
 
+        $this->fail($keys, ExecutionException::invalidBatchResult(get_debug_type($results)));
+    }
+
+    /**
+     * @param list<array-key> $keys
+     * @param array<array-key, mixed> $results
+     */
+    private function store(array $keys, array $results): void
+    {
         foreach ($keys as $key) {
-            $this->cache[$key] = $results[$key] ?? null;
+            /** @var mixed $value */
+            $value = $results[$key] ?? null;
+
+            if ($value instanceof Throwable) {
+                $this->failures[$key] = $value;
+            } else {
+                $this->values[$key] = $value;
+            }
         }
     }
 
-    /**
-     * Retrieve a previously loaded value.
-     */
-    public function get(string|int $key): mixed
+    /** @param list<array-key> $keys */
+    private function fail(array $keys, Throwable $error): void
     {
-        return $this->cache[$key] ?? null;
+        foreach ($keys as $key) {
+            $this->failures[$key] = $error;
+        }
     }
 
-    public function has(string|int $key): bool
+    private function settle(int|string $key): mixed
     {
-        return array_key_exists($key, $this->cache);
-    }
-
-    /**
-     * Load and immediately dispatch (convenience for single keys).
-     */
-    public function loadAndGet(string|int $key): mixed
-    {
-        if (!$this->has($key)) {
-            $this->load($key);
+        if (array_key_exists($key, $this->queued)) {
             $this->dispatch();
         }
 
-        return $this->get($key);
-    }
+        if (array_key_exists($key, $this->failures)) {
+            throw $this->failures[$key];
+        }
 
-    public function clear(): void
-    {
-        $this->cache = [];
-        $this->pending = [];
-    }
-
-    public function pendingCount(): int
-    {
-        return count($this->pending);
-    }
-
-    public function cachedCount(): int
-    {
-        return count($this->cache);
+        return $this->values[$key] ?? null;
     }
 }

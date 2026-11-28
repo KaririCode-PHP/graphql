@@ -4,40 +4,51 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Type;
 
+use Closure;
+use KaririCode\GraphQL\Contract\AbstractType;
+use KaririCode\GraphQL\Contract\NamedType;
+
+// ── Type: UnionType ──────────────────────────────────────────────────
+// An abstract type: one of several object types.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * GraphQL union type definition (GraphQL spec §3.8).
+ * Lists the object types (as types or names) a field of this type may
+ * return. Only `__typename` can be selected on the union itself; inline
+ * fragments select the fields of each member. resolveType, or the
+ * members' isTypeOf, tells which member a value is.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: at least one member, each an object type, none
+ * repeated; the schema checks it when it is built.
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value.
  *
- * Union types represent an object that could be one of several
- * object types. Unlike interfaces, union members need not share
- * any common fields.
+ * Side effects: none, if resolveType has none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Unions
+ * Example:
+ *
+ *     $result = new UnionType('SearchResult', ['User', 'Post']);
+ *
+ * References: GraphQL October 2021 §3.8 (unions).
  */
-final readonly class UnionType
+final readonly class UnionType implements AbstractType
 {
-    /**
-     * @param string       $name        Union name
-     * @param list<string> $memberNames Object type names in this union
-     * @param string       $description
-     */
+    /** @param list<ObjectType|string> $types */
     public function __construct(
         public string $name,
-        public array $memberNames = [],
+        public array $types,
+        public ?Closure $resolveType = null,
         public string $description = '',
-    ) {
+    ) {}
+
+    /** @return list<string> */
+    public function memberNames(): array
+    {
+        return array_map(static fn(NamedType|string $type): string => is_string($type) ? $type : $type->name, $this->types);
     }
 
-    public function hasMember(string $typeName): bool
+    public function includes(string $typeName): bool
     {
-        return in_array($typeName, $this->memberNames, true);
-    }
-
-    public function memberCount(): int
-    {
-        return count($this->memberNames);
+        return in_array(needle: $typeName, haystack: $this->memberNames(), strict: true);
     }
 }

@@ -4,48 +4,116 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Type;
 
+use KaririCode\GraphQL\Contract\LeafType;
+use KaririCode\GraphQL\Definition\EnumValue;
+use KaririCode\GraphQL\Error\ValuePrinter;
+use KaririCode\GraphQL\Exception\CoercionException;
+use KaririCode\GraphQL\Exception\SchemaException;
+use UnitEnum;
+
+// ── Type: EnumType ───────────────────────────────────────────────────
+// A leaf type with a closed set of names.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * GraphQL enum type definition (GraphQL spec §3.9).
+ * Maps each name of an enum to an internal value. The values may be
+ * given as a list of names (each name is its own value), as name =>
+ * value, or as name => EnumValue for a description or deprecation;
+ * fromEnum() maps the cases of a PHP enum. serialize() returns the name
+ * whose value is identical (===) to the resolved value; parseValue()
+ * returns the value of a name. An argument literal must be an enum
+ * literal (EnumLiteral), a variable a string.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: names are distinct; a repeated name in the list form
+ * throws SchemaException.
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value.
  *
- * Enum types restrict input to a set of allowed string values.
- * Each value may carry an optional description and deprecation
- * reason for introspection.
+ * Side effects: none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Enums
+ * Example:
+ *
+ *     $status = new EnumType('Status', ['ACTIVE', 'SUSPENDED']);
+ *     $role = EnumType::fromEnum('Role', Role::class);
+ *     $role->serialize(Role::Admin); // 'Admin'
+ *
+ * References: GraphQL October 2021 §3.9 (enums).
  */
-final readonly class EnumType
+final readonly class EnumType implements LeafType
 {
-    /**
-     * @param string                            $name   Enum name
-     * @param array<string, array{description?: string, deprecationReason?: string}> $values
-     * @param string                            $description
-     */
+    /** @var array<array-key, EnumValue> */
+    public array $values;
+
+    /** @param array<array-key, mixed> $values */
     public function __construct(
         public string $name,
-        public array $values = [],
+        array $values,
         public string $description = '',
     ) {
+        $this->values = self::normalize($name, $values);
     }
 
-    public function hasValue(string $value): bool
+    /** @param class-string<UnitEnum> $enum */
+    public static function fromEnum(string $name, string $enum, string $description = ''): self
     {
-        return isset($this->values[$value]);
+        $values = [];
+
+        foreach ($enum::cases() as $case) {
+            $values[$case->name] = new EnumValue($case);
+        }
+
+        return new self(name: $name, values: $values, description: $description);
+    }
+
+    #[\Override]
+    public function serialize(mixed $value): string
+    {
+        foreach ($this->values as $name => $definition) {
+            if ($definition->value === $value) {
+                return (string) $name;
+            }
+        }
+
+        throw CoercionException::invalidOutput("Enum \"{$this->name}\" cannot represent a value of type " . get_debug_type($value) . '.');
+    }
+
+    #[\Override]
+    public function parseValue(mixed $value): mixed
+    {
+        if (is_string($value) && array_key_exists($value, $this->values)) {
+            return $this->values[$value]->value;
+        }
+
+        throw CoercionException::invalidInput('Value ' . ValuePrinter::print($value) . " does not exist in \"{$this->name}\" enum.");
+    }
+
+    public function value(string $name): ?EnumValue
+    {
+        return $this->values[$name] ?? null;
     }
 
     /**
-     * @return list<string>
+     * @param array<array-key, mixed> $values
+     *
+     * @return array<array-key, EnumValue>
      */
-    public function valueNames(): array
+    private static function normalize(string $name, array $values): array
     {
-        return array_keys($this->values);
-    }
+        $normalized = [];
 
-    public function isDeprecated(string $value): bool
-    {
-        return isset($this->values[$value]['deprecationReason']);
+        /** @var mixed $value */
+        foreach ($values as $key => $value) {
+            [$valueName, $definition] = is_int($key) && is_string($value)
+                ? [$value, new EnumValue($value)]
+                : [$key, $value instanceof EnumValue ? $value : new EnumValue($value)];
+
+            if (array_key_exists($valueName, $normalized)) {
+                throw SchemaException::duplicateMember(kind: 'value', owner: "enum {$name}", name: (string) $valueName);
+            }
+
+            $normalized[$valueName] = $definition;
+        }
+
+        return $normalized;
     }
 }

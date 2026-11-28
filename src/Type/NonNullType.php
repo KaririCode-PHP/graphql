@@ -4,25 +4,42 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Type;
 
+use KaririCode\GraphQL\Contract\InputType;
+use KaririCode\GraphQL\Contract\OutputType;
+use KaririCode\GraphQL\Contract\Type;
+use KaririCode\GraphQL\Exception\SchemaException;
+
+// ── Type: NonNullType ────────────────────────────────────────────────
+// A wrapper: the wrapped type without null.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * GraphQL non-null type wrapper (GraphQL spec §3.11).
+ * Wraps a type (or the name of one) so null is not a valid value. A
+ * field of a non-null type that resolves to null, or fails, makes its
+ * parent null in turn, up to the nearest nullable field; an input of a
+ * non-null type must be present and not null.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: the wrapped type is not itself non-null
+ * (SchemaException otherwise).
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value.
  *
- * Wraps any type to guarantee a non-null value. A non-null field
- * that resolves to null triggers a field error propagated upward
- * to the nearest nullable parent (GraphQL spec §6.4.4).
+ * Side effects: none.
  *
- * SDL notation: Type!
+ * Example:
  *
- * @see https://spec.graphql.org/October2021/#sec-Wrapping-Types
+ *     new NonNullType('ID'); // ID!
+ *
+ * References: GraphQL October 2021 §3.11 (non-null) and §6.4.4 (handling
+ * field errors).
  */
-final readonly class NonNullType
+final readonly class NonNullType implements InputType, OutputType
 {
     public function __construct(
-        public object|string $ofType,
+        public Type|string $ofType,
     ) {
+        if ($ofType instanceof self) {
+            throw SchemaException::nestedNonNull();
+        }
     }
 }

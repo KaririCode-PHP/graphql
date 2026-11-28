@@ -4,24 +4,28 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Enum;
 
+// ── Enum: OperationType ──────────────────────────────────────────────
+// query, mutation or subscription.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * GraphQL root operation types (GraphQL spec §3.3).
+ * Names the three kinds of operation and what follows from each: the
+ * keyword of the document, the root type it runs against, whether its
+ * root fields run one after another (mutations), and the pseudo-method
+ * GraphQLNormalizer gives kariricode/router.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): enum cases are
- * inherently immutable value types.
+ * Preconditions: none.
  *
- * ARFA 1.3 P4 (Protocol Agnosticism): each operation type maps to a
- * Router method string — enabling unified route registration alongside
- * HTTP/WebSocket/SSE/gRPC handlers.
+ * Thread-safety: an enum; immutable.
  *
- * Spec V4.0 §2.1: pure enum.
+ * Side effects: none.
  *
- * A GraphQL schema has up to three root types: Query (required),
- * Mutation (optional), and Subscription (optional). The operation
- * type determines execution semantics — queries are read-only,
- * mutations have side effects, subscriptions are long-lived.
+ * Example:
  *
- * @see https://spec.graphql.org/October2021/#sec-Root-Operation-Types
+ *     OperationType::fromKeyword('mutation')?->routerMethod(); // 'GRAPHQL_MUTATION'
+ *
+ * References: GraphQL October 2021 §2.3 (operations) and §6.2
+ * (executing operations); ADR-002.
  */
 enum OperationType
 {
@@ -29,58 +33,29 @@ enum OperationType
     case Mutation;
     case Subscription;
 
-    /**
-     * Router method string for route registration.
-     *
-     * Convention: "GRAPHQL_*" prefix avoids collision with HTTP methods.
-     * Example: $router->route('GRAPHQL_QUERY', '/graphql', $handler)
-     */
-    public function routerMethod(): string
+    public static function fromKeyword(string $keyword): ?self
     {
-        return match ($this) {
-            self::Query        => 'GRAPHQL_QUERY',
-            self::Mutation     => 'GRAPHQL_MUTATION',
-            self::Subscription => 'GRAPHQL_SUBSCRIPTION',
+        return match ($keyword) {
+            'query' => self::Query,
+            'mutation' => self::Mutation,
+            'subscription' => self::Subscription,
+            default => null,
         };
     }
 
-    /**
-     * SDL keyword for this operation type.
-     */
-    public function sdlKeyword(): string
+    public function keyword(): string
     {
         return strtolower($this->name);
     }
 
-    /**
-     * Whether this operation type may have side effects.
-     */
-    public function hasSideEffects(): bool
+    public function routerMethod(): string
     {
-        return match ($this) {
-            self::Query => false,
-            self::Mutation, self::Subscription => true,
-        };
+        return 'GRAPHQL_' . strtoupper($this->name);
     }
 
-    /**
-     * Whether this operation type produces a single result.
-     */
-    public function isSingleResult(): bool
+    /** Mutations run their root fields serially, in document order (§6.2.2). */
+    public function isSerial(): bool
     {
-        return match ($this) {
-            self::Query, self::Mutation => true,
-            self::Subscription => false,
-        };
-    }
-
-    public static function fromSdlKeyword(string $keyword): ?self
-    {
-        return match (strtolower(trim($keyword))) {
-            'query'        => self::Query,
-            'mutation'     => self::Mutation,
-            'subscription' => self::Subscription,
-            default        => null,
-        };
+        return $this === self::Mutation;
     }
 }

@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\GraphQL\Contract;
+
+use KaririCode\GraphQL\Exception\CoercionException;
+
+// ── Contract: LeafType ───────────────────────────────────────────────
+// A scalar or enum: the end of every selection.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Converts between internal values and the values a response or a
+ * request carries: serialize() for results, parseValue() for variables
+ * and argument literals. Both throw CoercionException, or any exception,
+ * for a value the type cannot represent; the executor turns a failure
+ * into a field or request error.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: implementations are immutable values; the conversions
+ * are pure.
+ *
+ * Side effects: none expected; a custom scalar's closures should keep it
+ * that way.
+ *
+ * Example:
+ *
+ *     ScalarTypeName::Int->type()->serialize('42'); // 42
+ *
+ * References: GraphQL October 2021 §3.5 (scalars) and §3.9 (enums).
+ */
+interface LeafType extends NamedType, InputType, OutputType
+{
+    /** @throws CoercionException */
+    public function serialize(mixed $value): mixed;
+
+    /** @throws CoercionException */
+    public function parseValue(mixed $value): mixed;
+}

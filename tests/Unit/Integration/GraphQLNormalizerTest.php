@@ -5,102 +5,84 @@ declare(strict_types=1);
 namespace KaririCode\GraphQL\Tests\Unit\Integration;
 
 use KaririCode\GraphQL\Enum\OperationType;
+use KaririCode\GraphQL\Exception\GqlCode;
+use KaririCode\GraphQL\Exception\UnsupportedRequestException;
 use KaririCode\GraphQL\Integration\GraphQLNormalizer;
+use KaririCode\GraphQL\Language\Field;
+use KaririCode\GraphQL\Language\Operation;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UriInterface;
+use stdClass;
 
 final class GraphQLNormalizerTest extends TestCase
 {
-    // ── canNormalize ──────────────────────────────────────────────────
-
-    public function testCanNormalizeWithProperty(): void
+    /** @return iterable<string, array{OperationType, string, string}> */
+    public static function claimed(): iterable
     {
+        yield 'query over POST' => [OperationType::Query, 'POST', 'GRAPHQL_QUERY'];
+        yield 'query over GET' => [OperationType::Query, 'GET', 'GRAPHQL_QUERY'];
+        yield 'mutation over POST' => [OperationType::Mutation, 'POST', 'GRAPHQL_MUTATION'];
+        yield 'mutation over lowercase post' => [OperationType::Mutation, 'post', 'GRAPHQL_MUTATION'];
+        yield 'subscription' => [OperationType::Subscription, 'GET', 'GRAPHQL_SUBSCRIPTION'];
+    }
+
+    #[Test]
+    #[DataProvider('claimed')]
+    public function operationsMapToThePseudoMethodOfTheirKind(OperationType $type, string $method, string $routerMethod): void
+    {
+        $request = self::request(new Operation($type, [new Field('a')]), $method, '/api/graphql');
         $normalizer = new GraphQLNormalizer();
-        $request = new class {
-            public OperationType $operationType = OperationType::Query;
-        };
 
         self::assertTrue($normalizer->canNormalize($request));
+        $normalized = $normalizer->normalize($request);
+        self::assertSame($routerMethod, $normalized->method);
+        self::assertSame('/api/graphql', $normalized->uri);
+        self::assertSame($request, $normalized->original);
     }
 
-    public function testCanNormalizeWithMethod(): void
+    #[Test]
+    public function anEmptyPathBecomesTheRoot(): void
     {
-        $normalizer = new GraphQLNormalizer();
-        $request = new class {
-            public function operationType(): OperationType
-            {
-                return OperationType::Mutation;
-            }
-        };
-
-        self::assertTrue($normalizer->canNormalize($request));
+        self::assertSame('/', (new GraphQLNormalizer())->normalize(self::request(new Operation(OperationType::Query, [new Field('a')]), 'POST', ''))->uri);
     }
 
-    public function testCannotNormalizeUnrelatedObject(): void
+    /** @return iterable<string, array{object}> */
+    public static function refused(): iterable
     {
-        $normalizer = new GraphQLNormalizer();
-
-        self::assertFalse($normalizer->canNormalize(new \stdClass()));
+        yield 'mutation over GET' => [self::request(new Operation(OperationType::Mutation, [new Field('a')]), 'GET', '/graphql')];
+        yield 'no operation' => [self::request(null, 'POST', '/graphql')];
+        yield 'another attribute value' => [self::request('query { a }', 'POST', '/graphql')];
+        yield 'not a PSR-7 request' => [new stdClass()];
     }
 
-    public function testCannotNormalizePropertyWithWrongType(): void
+    #[Test]
+    #[DataProvider('refused')]
+    public function otherRequestsAreLeftToOtherNormalizers(object $request): void
     {
         $normalizer = new GraphQLNormalizer();
-        $request = new class {
-            public string $operationType = 'query';
-        };
 
         self::assertFalse($normalizer->canNormalize($request));
+
+        try {
+            $normalizer->normalize($request);
+            self::fail('expected an UnsupportedRequestException');
+        } catch (UnsupportedRequestException $error) {
+            self::assertSame(GqlCode::UnsupportedRequest, $error->errorCode);
+        }
     }
 
-    // ── normalize ─────────────────────────────────────────────────────
-
-    public function testNormalizeQueryFromProperty(): void
+    private static function request(mixed $operation, string $method, string $path): ServerRequestInterface
     {
-        $normalizer = new GraphQLNormalizer();
-        $request = new class {
-            public OperationType $operationType = OperationType::Query;
-        };
+        $uri = self::createStub(UriInterface::class);
+        $uri->method('getPath')->willReturn($path);
+        $request = self::createStub(ServerRequestInterface::class);
+        $request->method('getMethod')->willReturn($method);
+        $request->method('getUri')->willReturn($uri);
+        $request->method('getAttribute')->willReturnCallback(static fn(string $name): mixed => $name === GraphQLNormalizer::ATTRIBUTE ? $operation : null);
 
-        $result = $normalizer->normalize($request);
-
-        self::assertSame('GRAPHQL_QUERY', $result->method);
-        self::assertSame('/graphql', $result->uri);
-        self::assertSame($request, $result->original);
-    }
-
-    public function testNormalizeMutationFromProperty(): void
-    {
-        $normalizer = new GraphQLNormalizer();
-        $request = new class {
-            public OperationType $operationType = OperationType::Mutation;
-        };
-
-        $result = $normalizer->normalize($request);
-
-        self::assertSame('GRAPHQL_MUTATION', $result->method);
-    }
-
-    public function testNormalizeSubscriptionFromProperty(): void
-    {
-        $normalizer = new GraphQLNormalizer();
-        $request = new class {
-            public OperationType $operationType = OperationType::Subscription;
-        };
-
-        $result = $normalizer->normalize($request);
-
-        self::assertSame('GRAPHQL_SUBSCRIPTION', $result->method);
-    }
-
-    public function testCustomEndpoint(): void
-    {
-        $normalizer = new GraphQLNormalizer('/api/v2/graphql');
-        $request = new class {
-            public OperationType $operationType = OperationType::Query;
-        };
-
-        $result = $normalizer->normalize($request);
-
-        self::assertSame('/api/v2/graphql', $result->uri);
+        return $request;
     }
 }

@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\GraphQL\Validation;
+
+use KaririCode\GraphQL\Error\GraphQLError;
+use KaririCode\GraphQL\Language\Location;
+
+// ── Validation: Context ──────────────────────────────────────────────
+// What one validation found: errors, variable usages, bad definitions.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Accumulates the outcome of validating one operation: the errors, the
+ * variable usages met while walking the selections, and the variables
+ * whose definitions are already reported as invalid (their usages are
+ * not compared again).
+ *
+ * Preconditions: one context per validation.
+ *
+ * Thread-safety: mutable; belongs to one validation.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $context->error('Unknown directive "@cached".', $field->location);
+ *
+ * References: GraphQL October 2021 §5 (validation).
+ */
+final class Context
+{
+    /** @var list<GraphQLError> */
+    private array $errors = [];
+
+    /** @var list<VariableUsage> */
+    private array $usages = [];
+
+    /** @var list<string> */
+    private array $invalidVariables = [];
+
+    public function error(string $message, ?Location $location = null): void
+    {
+        $this->errors[] = GraphQLError::validation($message, $location);
+    }
+
+    public function use(VariableUsage $usage): void
+    {
+        $this->usages[] = $usage;
+    }
+
+    public function invalidate(string $variable): void
+    {
+        $this->invalidVariables[] = $variable;
+    }
+
+    public function isInvalid(string $variable): bool
+    {
+        return in_array(needle: $variable, haystack: $this->invalidVariables, strict: true);
+    }
+
+    /** @return list<GraphQLError> */
+    public function errors(): array
+    {
+        return $this->errors;
+    }
+
+    /** @return list<VariableUsage> */
+    public function usages(): array
+    {
+        return $this->usages;
+    }
+}

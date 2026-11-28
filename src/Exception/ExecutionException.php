@@ -4,40 +4,34 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Exception;
 
+use KaririCode\Exception\RuntimeException;
+
+// ── Exception: ExecutionException ────────────────────────────────────
+// Application code broke a contract the executor relies on (2650).
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Exception thrown during query execution.
+ * Reports application code that broke a contract of the executor, such
+ * as a DataLoader batch function that did not return an array. It is
+ * not ClientSafe: the response carries "Internal server error." and the
+ * exception reaches the executor's onError callback.
  *
- * ARFA 1.3 P2 (Reactive Flow Composition): caught by the executor
- * and translated to GraphQL errors in the response.
+ * Preconditions: built only through the named constructors.
  *
- * Spec V4.0: final class with static factories.
+ * Thread-safety: an exception, created per failure.
  *
- * @see https://spec.graphql.org/October2021/#sec-Errors
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     throw ExecutionException::invalidBatchResult('string');
+ *
+ * References: ADR-005; ADR-006.
  */
-final class ExecutionException extends GraphQLException
+final class ExecutionException extends RuntimeException implements GraphQLException
 {
-    public static function maxDepthExceeded(int $maxDepth): self
+    public static function invalidBatchResult(string $type): self
     {
-        return new self("Query depth exceeds maximum allowed depth of {$maxDepth}");
-    }
-
-    public static function fieldResolutionFailed(string $field, string $type, ?\Throwable $cause = null): self
-    {
-        return new self(
-            "Failed to resolve field '{$field}' on type '{$type}'",
-            previous: $cause,
-        );
-    }
-
-    public static function invalidVariableType(string $variable, string $expected): self
-    {
-        return new self(
-            "Variable '\${$variable}' expected type '{$expected}'",
-        );
-    }
-
-    public static function missingRequiredVariable(string $variable): self
-    {
-        return new self("Required variable '\${$variable}' was not provided");
+        return new self(GqlCode::InvalidBatchResult, "A DataLoader batch function returned {$type}; it must return an array keyed by the requested keys.");
     }
 }

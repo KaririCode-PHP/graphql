@@ -5,82 +5,244 @@ declare(strict_types=1);
 namespace KaririCode\GraphQL\Tests\Unit\DataLoader;
 
 use KaririCode\GraphQL\DataLoader\DataLoader;
+use KaririCode\GraphQL\Exception\ConfigurationException;
+use KaririCode\GraphQL\Exception\ExecutionException;
+use KaririCode\GraphQL\Exception\GqlCode;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class DataLoaderTest extends TestCase
 {
-    public function testBatchLoad(): void
+    /** @var list<list<array-key>> */
+    private array $batches = [];
+
+    #[Test]
+    public function keysLoadedBeforeTheFirstSettlementShareOneBatch(): void
     {
-        $batchCalls = 0;
-        $loader = new DataLoader(function (array $keys) use (&$batchCalls) {
-            $batchCalls++;
-            $result = [];
-            foreach ($keys as $key) {
-                $result[$key] = "value-{$key}";
-            }
-            return $result;
-        });
+        $loader = $this->loader();
+        $a = $loader->load(1);
+        $b = $loader->load(2);
+        $again = $loader->load(1);
 
-        $loader->load(1);
-        $loader->load(2);
-        $loader->load(3);
-        $this->assertSame(3, $loader->pendingCount());
-
-        $loader->dispatch();
-        $this->assertSame(1, $batchCalls);
-        $this->assertSame(0, $loader->pendingCount());
-        $this->assertSame(3, $loader->cachedCount());
-        $this->assertSame('value-1', $loader->get(1));
-        $this->assertSame('value-2', $loader->get(2));
+        self::assertSame(2, $loader->pending());
+        self::assertSame([], $this->batches);
+        self::assertSame('user 2', $b->run());
+        self::assertSame('user 1', $a->run());
+        self::assertSame('user 1', $again->run());
+        self::assertSame([[1, 2]], $this->batches);
+        self::assertSame(0, $loader->pending());
     }
 
-    public function testCachedValuesNotReloaded(): void
+    #[Test]
+    public function loadedKeysComeFromTheCache(): void
     {
-        $calls = 0;
-        $loader = new DataLoader(function (array $keys) use (&$calls) {
-            $calls++;
-            return array_combine($keys, $keys);
-        });
+        $loader = $this->loader();
+        $loader->load(1)->run();
+        $cached = $loader->load(1);
 
-        $loader->load(1);
-        $loader->dispatch();
-        $loader->load(1);
-        $loader->dispatch();
-
-        $this->assertSame(1, $calls);
+        self::assertSame(0, $loader->pending());
+        self::assertSame('user 1', $cached->run());
+        self::assertSame([[1]], $this->batches);
     }
 
-    public function testLoadAndGet(): void
+    #[Test]
+    public function batchesAreSplitByMaxBatchSize(): void
     {
-        $loader = new DataLoader(fn (array $keys) => array_combine($keys, array_map(
-            fn ($k) => $k * 2,
-            $keys,
-        )));
+        $loader = $this->loader(maxBatchSize: 2);
+        $deferreds = array_map($loader->load(...), [1, 2, 3, 4, 5]);
 
-        $this->assertSame(10, $loader->loadAndGet(5));
-        $this->assertTrue($loader->has(5));
+        $deferreds[0]->run();
+
+        self::assertSame([[1, 2], [3, 4], [5]], $this->batches);
+        self::assertSame('user 5', $deferreds[4]->run());
     }
 
-    public function testClear(): void
+    #[Test]
+    public function theDefaultBatchHoldsAHundredKeys(): void
     {
-        $loader = new DataLoader(fn (array $keys) => array_combine($keys, $keys));
-        $loader->loadAndGet(1);
-        $this->assertSame(1, $loader->cachedCount());
+        $sizes = [];
+        $loader = new DataLoader(static function (array $keys) use (&$sizes): array {
+            $sizes[] = count($keys);
 
-        $loader->clear();
-        $this->assertSame(0, $loader->cachedCount());
-        $this->assertSame(0, $loader->pendingCount());
-    }
-
-    public function testEmptyDispatch(): void
-    {
-        $calls = 0;
-        $loader = new DataLoader(function () use (&$calls) {
-            $calls++;
             return [];
         });
 
+        $loader->loadMany(range(1, 201))->run();
+
+        self::assertSame([100, 100, 1], $sizes);
+    }
+
+    #[Test]
+    public function loadManyKeepsTheOrderOfItsKeys(): void
+    {
+        $loader = $this->loader();
+
+        self::assertSame(['user 3', 'user 1', 'user 3'], $loader->loadMany([3, 1, 3])->run());
+        self::assertSame([[3, 1]], $this->batches);
+    }
+
+    #[Test]
+    public function aMissingKeyLoadsNull(): void
+    {
+        $loader = new DataLoader(static fn(array $keys): array => ['a' => 'A']);
+
+        self::assertSame('A', $loader->load('a')->run());
+        self::assertNull($loader->load('b')->run());
+    }
+
+    #[Test]
+    public function aThrowableValueFailsThatKeyAlone(): void
+    {
+        $loader = new DataLoader(static fn(array $keys): array => [1 => 'one', 2 => new RuntimeException('two is gone')]);
+        $one = $loader->load(1);
+        $two = $loader->load(2);
+
+        self::assertSame('one', $one->run());
+        $this->expectExceptionMessage('two is gone');
+        $two->run();
+    }
+
+    #[Test]
+    public function aFailedBatchFailsEveryKeyItHeldUntilCleared(): void
+    {
+        $counter = new \ArrayObject();
+        $loader = new DataLoader(static function (array $keys) use ($counter): array {
+            $counter->append($keys);
+
+            if ($counter->count() === 1) {
+                throw new RuntimeException('database down');
+            }
+
+            return array_fill_keys($keys, 'ok');
+        });
+        $first = $loader->load(1);
+        $second = $loader->load(2);
+
+        foreach ([$first, $second, $loader->load(1)] as $deferred) {
+            try {
+                $deferred->run();
+                self::fail('expected the batch failure');
+            } catch (RuntimeException $error) {
+                self::assertSame('database down', $error->getMessage());
+            }
+        }
+
+        self::assertCount(1, $counter);
+        $loader->clear(1);
+        self::assertSame('ok', $loader->load(1)->run());
+        self::assertCount(2, $counter);
+    }
+
+    #[Test]
+    public function aBatchFunctionMustReturnAnArray(): void
+    {
+        $loader = new DataLoader(static fn(array $keys): string => 'nope');
+
+        try {
+            $loader->load(1)->run();
+            self::fail('expected an ExecutionException');
+        } catch (ExecutionException $error) {
+            self::assertSame(GqlCode::InvalidBatchResult, $error->errorCode);
+            self::assertStringContainsString('returned string', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    public function primeCachesWithoutFetchingAndKeepsKnownValues(): void
+    {
+        $loader = $this->loader();
+        $loader->prime(9, 'primed');
+        $loader->load(1)->run();
+        $loader->prime(1, 'too late');
+
+        self::assertSame('primed', $loader->load(9)->run());
+        self::assertSame('user 1', $loader->load(1)->run());
+        self::assertSame([[1]], $this->batches);
+    }
+
+    #[Test]
+    public function primingAQueuedKeyTakesItOutOfTheBatch(): void
+    {
+        $loader = $this->loader();
+        $queued = $loader->load(4);
+        $loader->load(5);
+        $loader->prime(4, 'primed');
+
+        self::assertSame(1, $loader->pending());
+        self::assertSame('primed', $queued->run());
+        self::assertSame([], $this->batches);
+    }
+
+    #[Test]
+    public function clearingForcesAFreshFetch(): void
+    {
+        $loader = $this->loader();
+        $loader->load(1)->run();
+        $loader->load(2)->run();
+        $loader->clear(1);
+        $loader->load(1)->run();
+        $loader->load(2)->run();
+        $loader->clearAll();
+        $loader->load(2)->run();
+
+        self::assertSame([[1], [2], [1], [2]], $this->batches);
+    }
+
+    #[Test]
+    public function dispatchFetchesWhatIsQueuedAndNothingElse(): void
+    {
+        $loader = $this->loader();
         $loader->dispatch();
-        $this->assertSame(0, $calls);
+        self::assertSame([], $this->batches);
+
+        $loader->load(7);
+        $loader->dispatch();
+        self::assertSame([[7]], $this->batches);
+        self::assertSame('user 7', $loader->load(7)->run());
+        self::assertSame([[7]], $this->batches);
+    }
+
+    #[Test]
+    public function numericStringKeysAreIntegerKeys(): void
+    {
+        $loader = $this->loader();
+        $loader->load('1');
+
+        self::assertSame('user 1', $loader->load(1)->run());
+        self::assertSame([[1]], $this->batches);
+    }
+
+    #[Test]
+    public function aBatchSizeBelowOneIsRejected(): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('[GQL_2690] Invalid DataLoader setting: maxBatchSize must be at least 1.');
+
+        $this->loader(maxBatchSize: 0);
+    }
+
+    #[Test]
+    public function aBatchSizeOfOneFetchesKeyByKey(): void
+    {
+        $loader = $this->loader(maxBatchSize: 1);
+        $loader->load(1);
+        $loader->load(2)->run();
+
+        self::assertSame([[1], [2]], $this->batches);
+    }
+
+    private function loader(int $maxBatchSize = 100): DataLoader
+    {
+        return new DataLoader(function (array $keys): array {
+            $this->batches[] = $keys;
+            $users = [];
+
+            foreach ($keys as $key) {
+                $users[$key] = 'user ' . $key;
+            }
+
+            return $users;
+        }, $maxBatchSize);
     }
 }

@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\GraphQL\Language;
+
+// ── Language: Directive ──────────────────────────────────────────────
+// A directive on a field or inline fragment, such as @skip(if: $x).
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Annotates a selection. The executor knows @skip and @include, each
+ * with a required Boolean "if"; validation rejects any other directive,
+ * because ignoring one could change what a client meant (ADR-007).
+ *
+ * Preconditions: the name and the argument names follow the GraphQL name
+ * syntax; InvalidOperationException otherwise.
+ *
+ * Thread-safety: immutable value.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     new Field('email', directives: [new Directive('include', ['if' => new Variable('withEmail')])]);
+ *
+ * References: GraphQL October 2021 §2.12 (directives) and §3.13.1–§3.13.2
+ * (@skip, @include).
+ */
+final readonly class Directive
+{
+    /** @param array<string, mixed> $arguments */
+    public function __construct(
+        public string $name,
+        public array $arguments = [],
+    ) {
+        Name::check('directive', $name);
+
+        foreach (array_keys($arguments) as $argument) {
+            Name::check('argument', $argument);
+        }
+    }
+}

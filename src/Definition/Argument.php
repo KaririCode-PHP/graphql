@@ -4,43 +4,50 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Definition;
 
+use KaririCode\GraphQL\Contract\InputType;
+use KaririCode\GraphQL\Type\NonNullType;
+
+// ── Definition: Argument ─────────────────────────────────────────────
+// An input value: an argument of a field or a field of an input object.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Immutable argument definition for fields and directives.
+ * Describes one input value, which GraphQL uses for both the arguments
+ * of a field and the fields of an input object: a name, an input type
+ * (or the name of one) and an optional default. The default is an
+ * internal value, used as given when the input leaves the value out.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: the type is an input type; the schema checks it when it
+ * is built.
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value.
  *
- * Arguments provide parameterized inputs to fields and directives.
- * Each argument has a type and an optional default value.
+ * Side effects: none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Field-Arguments
+ * Example:
+ *
+ *     new Argument('first', 'Int', defaultValue: 10, description: 'Items per page.');
+ *
+ * References: GraphQL October 2021 §3.6.1 (field arguments) and §3.10
+ * (input objects).
  */
 final readonly class Argument
 {
-    private const SENTINEL = '__NO_DEFAULT__';
-
-    /**
-     * @param string        $name        Argument name
-     * @param object|string $type        Expected type
-     * @param mixed         $defaultValue Default (SENTINEL = no default)
-     * @param string        $description Introspection description
-     */
     public function __construct(
         public string $name,
-        public object|string $type,
-        public mixed $defaultValue = self::SENTINEL,
+        public InputType|string $type,
+        public mixed $defaultValue = Undefined::Value,
         public string $description = '',
-    ) {
-    }
+    ) {}
 
-    public function hasDefaultValue(): bool
+    public function hasDefault(): bool
     {
-        return $this->defaultValue !== self::SENTINEL;
+        return $this->defaultValue !== Undefined::Value;
     }
 
+    /** Required: the input must provide it, because it is non-null and has no default. */
     public function isRequired(): bool
     {
-        return !$this->hasDefaultValue();
+        return $this->type instanceof NonNullType && !$this->hasDefault();
     }
 }

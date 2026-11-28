@@ -4,26 +4,36 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Exception;
 
-/**
- * Base exception for GraphQL errors.
- *
- * ARFA 1.3 P2 (Reactive Flow Composition): exceptions propagate up
- * the execution pipeline so the executor can collect partial results.
- *
- * Spec V4.0: non-final by design — extended by
- * {@see ExecutionException} for execution-specific errors.
- *
- * @see https://spec.graphql.org/October2021/#sec-Errors
- */
-class GraphQLException extends \RuntimeException
-{
-    public static function schemaValidation(string $message): self
-    {
-        return new self("Schema validation error: {$message}");
-    }
+use KaririCode\Exception\ErrorCode;
+use Throwable;
 
-    public static function typeNotFound(string $typeName): self
-    {
-        return new self("Type '{$typeName}' not found in schema");
-    }
+// ── Exception: GraphQLException ──────────────────────────────────────
+// Marks every exception kariricode/graphql throws.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Lets a caller catch whatever this package throws with one type, while
+ * each concrete exception also belongs to one kariricode/contract family
+ * (Configuration, Validation or Runtime) through its kariricode/exception
+ * base.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: implementations are exceptions, created per failure.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     try {
+ *         $schema = new Schema(query: $query, types: $types);
+ *     } catch (GraphQLException $e) {
+ *         $code = $e->errorCode; // a GqlCode case
+ *     }
+ *
+ * References: ADR-004.
+ */
+interface GraphQLException extends Throwable
+{
+    public ErrorCode $errorCode { get; }
 }

@@ -4,57 +4,70 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Type;
 
+use Closure;
+use KaririCode\GraphQL\Contract\CompositeType;
+use KaririCode\GraphQL\Contract\NamedType;
 use KaririCode\GraphQL\Definition\FieldDefinition;
 
+// ── Type: ObjectType ─────────────────────────────────────────────────
+// A composite type with fields, which may implement interfaces.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * GraphQL object type definition (GraphQL spec §3.6).
+ * Lists the fields a value of this type offers and the interfaces it
+ * implements (as types or names). isTypeOf, when given, receives a value,
+ * the context and the ResolveInfo and tells whether the value belongs to
+ * this type: the executor asks it to resolve an interface or union
+ * without resolveType, and checks every value completed as this type.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: field names are distinct (SchemaException otherwise);
+ * the schema checks the rest when it is built.
  *
- * Spec V4.0: final readonly class with static factories.
+ * Thread-safety: immutable value.
  *
- * Object types represent a concrete entity with named fields.
- * Each field has a type, optional arguments, and a resolver.
- * Objects may implement one or more interfaces.
+ * Side effects: none, if isTypeOf has none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Objects
+ * Example:
+ *
+ *     $user = new ObjectType('User', [
+ *         new FieldDefinition('id', new NonNullType('ID')),
+ *         new FieldDefinition('name', 'String'),
+ *     ], interfaces: ['Node']);
+ *
+ * References: GraphQL October 2021 §3.6 (objects) and §3.7 (interfaces).
  */
-final readonly class ObjectType
+final readonly class ObjectType implements CompositeType
 {
+    /** @var array<string, FieldDefinition> */
+    private array $index;
+
     /**
-     * @param string                        $name        Type name
-     * @param array<string, FieldDefinition> $fields     Field definitions
-     * @param string                        $description Type description
-     * @param list<string>                  $interfaces  Implemented interface names
+     * @param list<FieldDefinition> $fields
+     * @param list<InterfaceType|string> $interfaces
      */
     public function __construct(
         public string $name,
-        public array $fields = [],
-        public string $description = '',
+        public array $fields,
         public array $interfaces = [],
+        public ?Closure $isTypeOf = null,
+        public string $description = '',
     ) {
-    }
-
-    public function hasField(string $name): bool
-    {
-        return isset($this->fields[$name]);
+        $this->index = Members::index($fields, "type {$name}");
     }
 
     public function field(string $name): ?FieldDefinition
     {
-        return $this->fields[$name] ?? null;
+        return $this->index[$name] ?? null;
     }
 
-    /**
-     * @return list<string>
-     */
-    public function fieldNames(): array
+    /** @return list<string> */
+    public function interfaceNames(): array
     {
-        return array_keys($this->fields);
+        return array_map(static fn(NamedType|string $interface): string => is_string($interface) ? $interface : $interface->name, $this->interfaces);
     }
 
-    public function implementsInterface(string $name): bool
+    public function implements(string $interface): bool
     {
-        return in_array($name, $this->interfaces, true);
+        return in_array(needle: $interface, haystack: $this->interfaceNames(), strict: true);
     }
 }

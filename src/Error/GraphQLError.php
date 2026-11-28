@@ -4,47 +4,70 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Error;
 
+use KaririCode\GraphQL\Language\Location;
+
+// ── Error: GraphQLError ──────────────────────────────────────────────
+// One entry of the "errors" list of a response.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * GraphQL spec-compliant error (GraphQL spec §7.1.2).
+ * Describes an error the response reports: a message, the source
+ * locations and the response path it concerns, and extensions. The
+ * executor sets extensions.code: GRAPHQL_VALIDATION_FAILED for a request
+ * validation rejects, BAD_USER_INPUT for variables and arguments that do
+ * not coerce, INTERNAL_SERVER_ERROR for a failure the client cannot fix;
+ * a ClientSafe exception supplies its own extensions.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class
- * with static factories.
+ * Preconditions: the message holds nothing internal; the executor masks
+ * every exception that is not ClientSafe (ADR-005).
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value.
  *
- * Every error in a GraphQL response has a message, optional
- * locations (line/column in the query), an optional path (field
- * path from root), and optional extensions for custom metadata.
+ * Side effects: none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Errors
+ * Example:
+ *
+ *     $error->toResponse(); // ['message' => 'Post not found.', 'path' => ['post'], 'extensions' => ['code' => 'NOT_FOUND']]
+ *
+ * References: GraphQL October 2021 §7.1.2 (errors).
  */
 final readonly class GraphQLError
 {
+    public const string VALIDATION_FAILED = 'GRAPHQL_VALIDATION_FAILED';
+
+    public const string BAD_USER_INPUT = 'BAD_USER_INPUT';
+
+    public const string INTERNAL_SERVER_ERROR = 'INTERNAL_SERVER_ERROR';
+
     /**
-     * @param string                $message    Human-readable error message
-     * @param list<array{line: int, column: int}> $locations Source locations
-     * @param list<string|int>      $path       Field path from root
-     * @param array<string, mixed>  $extensions Custom error metadata
+     * @param list<Location> $locations
+     * @param list<string|int> $path
+     * @param array<string, mixed> $extensions
      */
     public function __construct(
         public string $message,
         public array $locations = [],
         public array $path = [],
         public array $extensions = [],
-    ) {
+    ) {}
+
+    public static function validation(string $message, ?Location $location = null): self
+    {
+        return new self(message: $message, locations: $location === null ? [] : [$location], extensions: ['code' => self::VALIDATION_FAILED]);
     }
 
-    /**
-     * Spec-compliant error response format (GraphQL spec §7.1.2).
-     *
-     * @return array<string, mixed>
-     */
+    public static function badInput(string $message): self
+    {
+        return new self(message: $message, extensions: ['code' => self::BAD_USER_INPUT]);
+    }
+
+    /** @return array{message: string, locations?: list<array{line: int, column: int}>, path?: list<string|int>, extensions?: array<string, mixed>} */
     public function toResponse(): array
     {
         $response = ['message' => $this->message];
 
         if ($this->locations !== []) {
-            $response['locations'] = $this->locations;
+            $response['locations'] = array_map(static fn(Location $location): array => ['line' => $location->line, 'column' => $location->column], $this->locations);
         }
 
         if ($this->path !== []) {
@@ -56,39 +79,5 @@ final readonly class GraphQLError
         }
 
         return $response;
-    }
-
-    // ── Factories ────────────────────────────────────────────────────────
-
-    public static function create(string $message, array $path = []): self
-    {
-        return new self($message, path: $path);
-    }
-
-    public static function fieldNotFound(string $field, string $type, array $path = []): self
-    {
-        return new self(
-            "Field '{$field}' not found on type '{$type}'",
-            path: $path,
-            extensions: ['code' => 'FIELD_NOT_FOUND'],
-        );
-    }
-
-    public static function validationError(string $message, array $locations = []): self
-    {
-        return new self(
-            $message,
-            $locations,
-            extensions: ['code' => 'VALIDATION_ERROR'],
-        );
-    }
-
-    public static function fromException(\Throwable $e, array $path = []): self
-    {
-        return new self(
-            $e->getMessage(),
-            path: $path,
-            extensions: ['code' => 'INTERNAL_ERROR'],
-        );
     }
 }

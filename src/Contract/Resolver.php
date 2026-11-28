@@ -4,37 +4,43 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Contract;
 
-use KaririCode\GraphQL\Execution\ExecutionContext;
 use KaririCode\GraphQL\Execution\ResolveInfo;
 
+// ── Contract: Resolver ───────────────────────────────────────────────
+// A field resolver written as a class, for injection.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Field resolver contract (GraphQL spec §6.4).
+ * Produces the value of one field, as a class a container can build with
+ * its dependencies. A closure with the same parameters is the other way
+ * to give a field its resolver. The result may be a value, a Deferred, or
+ * a Throwable (treated as thrown).
  *
- * ARFA 1.3 P2 (Reactive Flow Composition): resolvers are composable
- * stages in the execution pipeline — parent → resolver → child.
+ * Preconditions: `$arguments` are the coerced arguments of the field,
+ * keyed by name, with defaults applied.
  *
- * Spec V4.0 §1.3: interface without "Interface" suffix.
+ * Thread-safety: an implementation is called for many fields and values
+ * within one request; keep it stateless or scoped to the request.
  *
- * Resolvers receive four arguments following the GraphQL convention:
- * root value, field arguments, execution context, and resolve info.
+ * Side effects: the implementation's own; a mutation's resolver changes
+ * state, a query's should not.
  *
- * @see https://spec.graphql.org/October2021/#sec-Value-Resolution
+ * Example:
+ *
+ *     final readonly class UserById implements Resolver
+ *     {
+ *         public function __construct(private Users $users) {}
+ *
+ *         public function resolve(mixed $source, array $arguments, mixed $context, ResolveInfo $info): mixed
+ *         {
+ *             return $this->users->find((string) $arguments['id']);
+ *         }
+ *     }
+ *
+ * References: GraphQL October 2021 §6.4.2 (value resolution).
  */
 interface Resolver
 {
-    /**
-     * Resolve a field value.
-     *
-     * @param mixed                $rootValue Parent object or array
-     * @param array<string, mixed> $args      Field arguments
-     * @param ExecutionContext      $context   Per-request context
-     * @param ResolveInfo          $info      Field metadata
-     * @return mixed
-     */
-    public function resolve(
-        mixed $rootValue,
-        array $args,
-        ExecutionContext $context,
-        ResolveInfo $info,
-    ): mixed;
+    /** @param array<string, mixed> $arguments */
+    public function resolve(mixed $source, array $arguments, mixed $context, ResolveInfo $info): mixed;
 }

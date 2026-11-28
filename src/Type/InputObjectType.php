@@ -4,42 +4,51 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Type;
 
+use KaririCode\GraphQL\Contract\InputType;
+use KaririCode\GraphQL\Contract\NamedType;
 use KaririCode\GraphQL\Definition\Argument;
 
+// ── Type: InputObjectType ────────────────────────────────────────────
+// A structured input: named fields of input types.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * GraphQL input object type definition (GraphQL spec §3.10).
+ * Describes an input made of named fields, each an Argument (GraphQL
+ * calls both input values). A field the input leaves out takes its
+ * default, or is left out; a required field (non-null, no default) must
+ * be present; a field the type does not define is an error.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: field names are distinct (SchemaException otherwise).
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value.
  *
- * Input objects are the structured equivalent of arguments — they
- * allow complex, nested input data. Input objects can only contain
- * input-eligible types (scalars, enums, other input objects).
+ * Side effects: none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Input-Objects
+ * Example:
+ *
+ *     $filter = new InputObjectType('PostFilter', [
+ *         new Argument('author', 'ID'),
+ *         new Argument('first', 'Int', defaultValue: 10),
+ *     ]);
+ *
+ * References: GraphQL October 2021 §3.10 (input objects).
  */
-final readonly class InputObjectType
+final readonly class InputObjectType implements NamedType, InputType
 {
-    /**
-     * @param string                   $name   Input type name
-     * @param array<string, Argument>  $fields Input field definitions
-     * @param string                   $description
-     */
+    /** @var array<string, Argument> */
+    private array $index;
+
+    /** @param list<Argument> $fields */
     public function __construct(
         public string $name,
-        public array $fields = [],
+        public array $fields,
         public string $description = '',
     ) {
-    }
-
-    public function hasField(string $name): bool
-    {
-        return isset($this->fields[$name]);
+        $this->index = Members::index($fields, "input {$name}");
     }
 
     public function field(string $name): ?Argument
     {
-        return $this->fields[$name] ?? null;
+        return $this->index[$name] ?? null;
     }
 }

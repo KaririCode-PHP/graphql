@@ -4,51 +4,63 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Definition;
 
+use Closure;
+use KaririCode\GraphQL\Contract\OutputType;
+use KaririCode\GraphQL\Contract\Resolver;
+
+// ── Definition: FieldDefinition ──────────────────────────────────────
+// One field of an object or interface type.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Immutable field definition within an object or interface type.
+ * Describes a field: its name, its output type (or the name of one), its
+ * arguments and how its value is produced. The resolver is a closure
+ * fn (mixed $source, array $arguments, mixed $context, ResolveInfo $info)
+ * or a Resolver; without one the executor reads the key of the same name
+ * from an array or ArrayAccess source, or the public property of the
+ * same name from an object source. It never calls a method the schema
+ * names (ADR-001).
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: argument names are distinct and the types are input
+ * types; the schema checks both when it is built.
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value; the resolver is called for every value
+ * of the parent type within a request.
  *
- * Each field in a GraphQL object has a return type, optional
- * arguments, an optional resolver, and introspection metadata
- * (description, deprecation reason).
+ * Side effects: none; the resolver's are its own.
  *
- * @see https://spec.graphql.org/October2021/#FieldDefinition
+ * Example:
+ *
+ *     new FieldDefinition('user', 'User', [new Argument('id', new NonNullType('ID'))], resolver: static fn (mixed $root, array $args): ?array => $users[$args['id']] ?? null);
+ *
+ * References: GraphQL October 2021 §3.6 (objects) and §6.4.2 (value
+ * resolution).
  */
 final readonly class FieldDefinition
 {
-    /**
-     * @param string                  $name              Field name
-     * @param object|string           $type              Return type (named or wrapper)
-     * @param array<string, Argument> $arguments         Field arguments
-     * @param callable|null           $resolver          Field resolver (null = default)
-     * @param string                  $description       Introspection description
-     * @param string|null             $deprecationReason Null if not deprecated
-     */
+    /** @param list<Argument> $arguments */
     public function __construct(
         public string $name,
-        public object|string $type,
+        public OutputType|string $type,
         public array $arguments = [],
-        public mixed $resolver = null,
+        public Closure|Resolver|null $resolver = null,
         public string $description = '',
         public ?string $deprecationReason = null,
-    ) {
+    ) {}
+
+    public function argument(string $name): ?Argument
+    {
+        foreach ($this->arguments as $argument) {
+            if ($argument->name === $name) {
+                return $argument;
+            }
+        }
+
+        return null;
     }
 
     public function isDeprecated(): bool
     {
         return $this->deprecationReason !== null;
-    }
-
-    public function hasResolver(): bool
-    {
-        return $this->resolver !== null;
-    }
-
-    public function hasArguments(): bool
-    {
-        return $this->arguments !== [];
     }
 }

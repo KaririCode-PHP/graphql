@@ -4,41 +4,50 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Type;
 
+use Closure;
+use KaririCode\GraphQL\Contract\AbstractType;
 use KaririCode\GraphQL\Definition\FieldDefinition;
 
+// ── Type: InterfaceType ──────────────────────────────────────────────
+// An abstract type: fields every implementing object type offers.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * GraphQL interface type definition (GraphQL spec §3.7).
+ * Declares fields that each object type implementing it must offer with
+ * compatible types and arguments. A field of this type returns a value
+ * of one of those object types; resolveType, or the objects' isTypeOf,
+ * tells which. Interfaces implementing interfaces (GraphQL October 2021)
+ * are not supported (ADR-007).
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: field names are distinct (SchemaException otherwise).
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value.
  *
- * Interface types define a set of fields that implementing object
- * types must include. They enable polymorphic queries.
+ * Side effects: none, if resolveType has none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Interfaces
+ * Example:
+ *
+ *     $node = new InterfaceType('Node', [new FieldDefinition('id', new NonNullType('ID'))]);
+ *
+ * References: GraphQL October 2021 §3.7 (interfaces).
  */
-final readonly class InterfaceType
+final readonly class InterfaceType implements AbstractType
 {
-    /**
-     * @param string                        $name   Interface name
-     * @param array<string, FieldDefinition> $fields Required field definitions
-     * @param string                        $description
-     */
+    /** @var array<string, FieldDefinition> */
+    private array $index;
+
+    /** @param list<FieldDefinition> $fields */
     public function __construct(
         public string $name,
-        public array $fields = [],
+        public array $fields,
+        public ?Closure $resolveType = null,
         public string $description = '',
     ) {
-    }
-
-    public function hasField(string $name): bool
-    {
-        return isset($this->fields[$name]);
+        $this->index = Members::index($fields, "interface {$name}");
     }
 
     public function field(string $name): ?FieldDefinition
     {
-        return $this->fields[$name] ?? null;
+        return $this->index[$name] ?? null;
     }
 }

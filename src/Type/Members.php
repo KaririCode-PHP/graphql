@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\GraphQL\Type;
+
+use KaririCode\GraphQL\Definition\Argument;
+use KaririCode\GraphQL\Definition\FieldDefinition;
+use KaririCode\GraphQL\Exception\SchemaException;
+
+// ── Type: Members ────────────────────────────────────────────────────
+// Indexes the fields of a type by name, rejecting repeated names.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Builds the name index of the fields of an object, interface or input
+ * object type, so the executor finds a field in constant time and a type
+ * with two fields of one name fails where it is built.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $index = Members::index([new FieldDefinition('id', 'ID')], 'type User'); // ['id' => FieldDefinition]
+ *
+ * References: GraphQL October 2021 §3.6 (field names are unique).
+ */
+final class Members
+{
+    /**
+     * @template T of FieldDefinition|Argument
+     *
+     * @param list<T> $members
+     *
+     * @return array<string, T>
+     */
+    public static function index(array $members, string $owner): array
+    {
+        $index = [];
+
+        foreach ($members as $member) {
+            if (array_key_exists($member->name, $index)) {
+                throw SchemaException::duplicateMember(kind: 'field', owner: $owner, name: $member->name);
+            }
+
+            $index[$member->name] = $member;
+        }
+
+        return $index;
+    }
+}

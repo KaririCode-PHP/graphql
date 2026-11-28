@@ -6,32 +6,55 @@ namespace KaririCode\GraphQL\Execution;
 
 use KaririCode\GraphQL\Error\GraphQLError;
 
+// ── Execution: ExecutionResult ───────────────────────────────────────
+// The response of one execution: data, errors, or both.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Immutable GraphQL execution result (GraphQL spec §7.1).
+ * Holds what the response carries. A request that fails before execution
+ * (validation, variables) has errors and no "data" entry; an executed
+ * request has "data", possibly with null where fields failed, and the
+ * field errors. toResponse() gives the map to encode as JSON, errors
+ * first.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class
- * with static factories.
+ * Preconditions: built by the executor through rejected() or executed().
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value.
  *
- * A GraphQL response contains a "data" key (nullable) and an
- * optional "errors" key. Partial results are valid — errors in
- * one field do not prevent resolution of sibling fields.
+ * Side effects: none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Response-Format
+ * Example:
+ *
+ *     $result = $executor->execute($operation, variables: ['id' => '42']);
+ *     echo json_encode($result->toResponse(), JSON_THROW_ON_ERROR);
+ *
+ * References: GraphQL October 2021 §7.1 (response format).
  */
 final readonly class ExecutionResult
 {
     /**
-     * @param array<string, mixed>|null $data   Resolved data (null on total failure)
-     * @param list<GraphQLError>        $errors Execution errors
-     * @param array<string, mixed>      $extensions Optional extensions
+     * @param array<string, mixed>|null $data
+     * @param list<GraphQLError> $errors
      */
-    public function __construct(
-        public ?array $data = null,
-        public array $errors = [],
-        public array $extensions = [],
-    ) {
+    private function __construct(
+        public ?array $data,
+        public array $errors,
+        public bool $executed,
+    ) {}
+
+    /** @param list<GraphQLError> $errors */
+    public static function rejected(array $errors): self
+    {
+        return new self(data: null, errors: $errors, executed: false);
+    }
+
+    /**
+     * @param array<string, mixed>|null $data
+     * @param list<GraphQLError> $errors
+     */
+    public static function executed(?array $data, array $errors): self
+    {
+        return new self(data: $data, errors: $errors, executed: true);
     }
 
     public function hasErrors(): bool
@@ -39,52 +62,19 @@ final readonly class ExecutionResult
         return $this->errors !== [];
     }
 
-    public function hasData(): bool
-    {
-        return $this->data !== null;
-    }
-
-    /**
-     * Spec-compliant JSON-serializable array (GraphQL spec §7.1).
-     *
-     * @return array<string, mixed>
-     */
+    /** @return array{errors?: list<array<string, mixed>>, data?: array<string, mixed>|null} */
     public function toResponse(): array
     {
         $response = [];
 
-        if ($this->data !== null) {
+        if ($this->errors !== []) {
+            $response['errors'] = array_map(static fn(GraphQLError $error): array => $error->toResponse(), $this->errors);
+        }
+
+        if ($this->executed) {
             $response['data'] = $this->data;
         }
 
-        if ($this->errors !== []) {
-            $response['errors'] = array_map(
-                static fn (GraphQLError $error): array => $error->toResponse(),
-                $this->errors,
-            );
-        }
-
-        if ($this->extensions !== []) {
-            $response['extensions'] = $this->extensions;
-        }
-
         return $response;
-    }
-
-    // ── Factories ────────────────────────────────────────────────────────
-
-    public static function success(array $data, array $extensions = []): self
-    {
-        return new self($data, [], $extensions);
-    }
-
-    public static function partial(array $data, array $errors, array $extensions = []): self
-    {
-        return new self($data, $errors, $extensions);
-    }
-
-    public static function error(GraphQLError ...$errors): self
-    {
-        return new self(null, array_values($errors));
     }
 }

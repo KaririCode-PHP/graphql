@@ -5,62 +5,84 @@ declare(strict_types=1);
 namespace KaririCode\GraphQL\Integration;
 
 use KaririCode\GraphQL\Enum\OperationType;
+use KaririCode\GraphQL\Exception\UnsupportedRequestException;
+use KaririCode\GraphQL\Language\Operation;
 use KaririCode\Router\Contract\RequestNormalizer;
 use KaririCode\Router\Core\NormalizedRequest;
+use Psr\Http\Message\ServerRequestInterface;
+
+// ── Integration: GraphQLNormalizer ───────────────────────────────────
+// Lets kariricode/router route GraphQL operations by their kind.
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * Bridges GraphQL requests into Router V4.1 string-based matching.
+ * Claims a PSR-7 server request that carries a parsed Operation in the
+ * request attribute named by ATTRIBUTE (set by the middleware that
+ * parsed the body) and maps it to the pseudo-method of its kind,
+ * GRAPHQL_QUERY, GRAPHQL_MUTATION or GRAPHQL_SUBSCRIPTION, with the
+ * request path, so routes registered under those methods receive the
+ * operations. A mutation is claimed only from a POST request: GraphQL
+ * over HTTP forbids mutations over GET, which a link or an image could
+ * trigger across sites.
  *
- * ARFA 1.3 P4 (Protocol Agnosticism): implements the
- * {@see RequestNormalizer} contract from kariricode/router. This class
- * lives in kariricode/graphql (not in Router) so the Router package has
- * zero knowledge of GraphQL types.
+ * ARFA 1.3: P4 (protocol agnosticism: the router knows no GraphQL).
+ * Spec V4.3.3: final, stateless; the `object` parameters are the
+ * router's accepted deviation (kariricode/router ADR-002).
  *
- * Spec V4.0: final class, zero state, pure transformation.
+ * Preconditions: normalize() is called for a request canNormalize()
+ * accepted; anything else throws UnsupportedRequestException (2680).
  *
- * Mapping convention:
- *   method → OperationType router method ("GRAPHQL_QUERY", "GRAPHQL_MUTATION")
- *   uri    → "/graphql" (single endpoint, per GraphQL convention)
- *   original → the GraphQL request object for handler-level access
+ * Thread-safety: stateless; safe to share.
  *
- * Route registration example:
- *   $router->route('GRAPHQL_QUERY', '/graphql', $handler);
- *   $router->route('GRAPHQL_MUTATION', '/graphql', $handler);
+ * Side effects: none; the request is carried in NormalizedRequest, not
+ * changed.
  *
- * Dependency direction: GraphQL → Router (never reversed).
+ * Example:
  *
- * @see \KaririCode\Router\Contract\RequestNormalizer
- * @see \KaririCode\Router\Core\NormalizedRequest
- * @see https://spec.graphql.org/October2021/#sec-Overview
+ *     $routes->route([OperationType::Query->routerMethod()], '/graphql', $handler);
+ *     $request = $request->withAttribute(GraphQLNormalizer::ATTRIBUTE, $operation);
+ *     $normalized = (new GraphQLNormalizer())->normalize($request); // GRAPHQL_QUERY /graphql
+ *
+ * References: kariricode/router RequestNormalizer; GraphQL over HTTP
+ * (GET and mutations); ADR-002.
  */
 final class GraphQLNormalizer implements RequestNormalizer
 {
-    public function __construct(
-        private readonly string $endpoint = '/graphql',
-    ) {
-    }
+    /** The request attribute that holds the parsed Operation. */
+    public const string ATTRIBUTE = Operation::class;
 
+    #[\Override]
     public function canNormalize(object $request): bool
     {
-        // Accept any object that carries an OperationType
-        return method_exists($request, 'operationType')
-            || (property_exists($request, 'operationType')
-                && $request->operationType instanceof OperationType);
+        return self::operation($request) !== null;
     }
 
+    #[\Override]
     public function normalize(object $request): NormalizedRequest
     {
-        // Match canNormalize() priority: method first, property second
-        $operation = method_exists($request, 'operationType')
-            ? $request->operationType()
-            : $request->operationType;
+        $operation = self::operation($request);
 
-        assert($operation instanceof OperationType);
+        if ($operation === null || !$request instanceof ServerRequestInterface) {
+            throw UnsupportedRequestException::notAGraphQLRequest();
+        }
 
-        return new NormalizedRequest(
-            method: $operation->routerMethod(),
-            uri: $this->endpoint,
-            original: $request,
-        );
+        $path = $request->getUri()->getPath();
+
+        return new NormalizedRequest(method: $operation->type->routerMethod(), uri: $path === '' ? '/' : $path, original: $request);
+    }
+
+    private static function operation(object $request): ?Operation
+    {
+        if (!$request instanceof ServerRequestInterface) {
+            return null;
+        }
+
+        $operation = $request->getAttribute(self::ATTRIBUTE);
+
+        if (!$operation instanceof Operation) {
+            return null;
+        }
+
+        return $operation->type === OperationType::Mutation && strtoupper($request->getMethod()) !== 'POST' ? null : $operation;
     }
 }

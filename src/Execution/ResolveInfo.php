@@ -4,49 +4,51 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Execution;
 
-use KaririCode\GraphQL\Enum\OperationType;
+use KaririCode\GraphQL\Contract\Type;
+use KaririCode\GraphQL\Language\Field;
+use KaririCode\GraphQL\Language\Operation;
+use KaririCode\GraphQL\Schema\Schema;
+use KaririCode\GraphQL\Type\ObjectType;
+
+// ── Execution: ResolveInfo ───────────────────────────────────────────
+// What a resolver may know about the field it resolves.
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * Field resolution metadata passed to every resolver (GraphQL spec §6.4).
+ * Describes the field being resolved: its name, every selection of it
+ * merged under one response key (`fields`, for looking ahead at the
+ * sub-selection), its return type, the parent object type, the response
+ * path, and the schema, operation, coerced variables and root value of
+ * the request.
  *
- * ARFA 1.3 P1 (Immutable State Transformation): readonly class.
+ * Preconditions: built by the executor.
  *
- * Spec V4.0: final readonly class.
+ * Thread-safety: immutable value, one per field resolution.
  *
- * Contains the field name, return type, parent type, the path from
- * root to the current field, and the operation type. Resolvers use
- * this metadata for logging, authorization, and data loader keying.
+ * Side effects: none.
  *
- * @see https://spec.graphql.org/October2021/#sec-Value-Resolution
+ * Example:
+ *
+ *     static fn (mixed $source, array $args, mixed $context, ResolveInfo $info): string => implode('.', $info->path);
+ *
+ * References: GraphQL October 2021 §6.4.2 (ResolveFieldValue).
  */
 final readonly class ResolveInfo
 {
     /**
-     * @param string        $fieldName     Field being resolved
-     * @param object|string $returnType    Expected return type
-     * @param string        $parentType    Parent object type name
-     * @param list<string|int> $path       Path from root to this field
-     * @param OperationType $operation     Current operation type
+     * @param non-empty-list<Field> $fields
+     * @param list<string|int> $path
+     * @param array<string, mixed> $variables
      */
     public function __construct(
         public string $fieldName,
-        public object|string $returnType,
-        public string $parentType,
-        public array $path = [],
-        public OperationType $operation = OperationType::Query,
-    ) {
-    }
-
-    /**
-     * Dot-notation path string (e.g. "user.posts.0.title").
-     */
-    public function pathString(): string
-    {
-        return implode('.', $this->path);
-    }
-
-    public function depth(): int
-    {
-        return count($this->path);
-    }
+        public array $fields,
+        public Type $returnType,
+        public ObjectType $parentType,
+        public array $path,
+        public Schema $schema,
+        public Operation $operation,
+        public array $variables,
+        public mixed $rootValue,
+    ) {}
 }

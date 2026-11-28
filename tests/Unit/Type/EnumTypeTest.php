@@ -4,43 +4,108 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Tests\Unit\Type;
 
+use KaririCode\GraphQL\Definition\EnumValue;
+use KaririCode\GraphQL\Exception\CoercionException;
+use KaririCode\GraphQL\Exception\GqlCode;
+use KaririCode\GraphQL\Exception\SchemaException;
 use KaririCode\GraphQL\Type\EnumType;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+
+enum Suit
+{
+    case Hearts;
+    case Spades;
+}
 
 final class EnumTypeTest extends TestCase
 {
-    public function testConstruction(): void
+    #[Test]
+    public function aListOfNamesMakesEachNameItsOwnValue(): void
     {
-        $type = new EnumType('Status', [
-            'ACTIVE' => ['description' => 'Active'],
-            'INACTIVE' => [],
-            'DEPRECATED' => ['deprecationReason' => 'Use INACTIVE'],
-        ]);
+        $status = new EnumType('Status', ['ACTIVE', 'SUSPENDED'], 'Account status.');
 
-        $this->assertSame('Status', $type->name);
-        $this->assertCount(3, $type->values);
+        self::assertSame(['ACTIVE', 'SUSPENDED'], array_keys($status->values));
+        self::assertSame('ACTIVE', $status->values['ACTIVE']->value);
+        self::assertSame('SUSPENDED', $status->serialize('SUSPENDED'));
+        self::assertSame('ACTIVE', $status->parseValue('ACTIVE'));
+        self::assertSame('Account status.', $status->description);
     }
 
-    public function testHasValue(): void
+    #[Test]
+    public function namesMapToInternalValuesOrToEnumValueDefinitions(): void
     {
-        $type = new EnumType('Status', ['ACTIVE' => [], 'INACTIVE' => []]);
-        $this->assertTrue($type->hasValue('ACTIVE'));
-        $this->assertFalse($type->hasValue('UNKNOWN'));
+        $priority = new EnumType('Priority', ['LOW' => 1, 'HIGH' => new EnumValue(2, 'Urgent.', 'Use CRITICAL.')]);
+
+        self::assertSame(1, $priority->parseValue('LOW'));
+        self::assertSame(2, $priority->parseValue('HIGH'));
+        self::assertSame('HIGH', $priority->serialize(2));
+        self::assertSame('LOW', $priority->serialize(1));
+        $high = $priority->value('HIGH');
+        $low = $priority->value('LOW');
+        self::assertNotNull($high);
+        self::assertNotNull($low);
+        self::assertSame('Urgent.', $high->description);
+        self::assertTrue($high->isDeprecated());
+        self::assertFalse($low->isDeprecated());
+        self::assertNull($priority->value('MEDIUM'));
     }
 
-    public function testValueNames(): void
+    #[Test]
+    public function fromEnumMapsTheCasesOfAPhpEnum(): void
     {
-        $type = new EnumType('Status', ['ACTIVE' => [], 'INACTIVE' => []]);
-        $this->assertSame(['ACTIVE', 'INACTIVE'], $type->valueNames());
+        $suit = EnumType::fromEnum('Suit', Suit::class, 'Card suits.');
+
+        self::assertSame(['Hearts', 'Spades'], array_keys($suit->values));
+        self::assertSame('Spades', $suit->serialize(Suit::Spades));
+        self::assertSame(Suit::Hearts, $suit->parseValue('Hearts'));
+        self::assertSame('Card suits.', $suit->description);
     }
 
-    public function testIsDeprecated(): void
+    #[Test]
+    public function serializeComparesWithIdentity(): void
     {
-        $type = new EnumType('Status', [
-            'ACTIVE' => [],
-            'OLD' => ['deprecationReason' => 'Use ACTIVE'],
-        ]);
-        $this->assertFalse($type->isDeprecated('ACTIVE'));
-        $this->assertTrue($type->isDeprecated('OLD'));
+        $priority = new EnumType('Priority', ['LOW' => 1]);
+
+        $this->expectException(CoercionException::class);
+        $this->expectExceptionMessage('Enum "Priority" cannot represent a value of type string.');
+
+        $priority->serialize('1');
+    }
+
+    #[Test]
+    public function parseRejectsUnknownNamesAndNonStrings(): void
+    {
+        $status = new EnumType('Status', ['ACTIVE']);
+
+        foreach (['PAUSED' => '"PAUSED"', 'x' => '"x"'] as $input => $printed) {
+            try {
+                $status->parseValue($input);
+                self::fail('expected a CoercionException');
+            } catch (CoercionException $error) {
+                self::assertSame(GqlCode::InvalidInputValue, $error->errorCode);
+                self::assertSame("Value {$printed} does not exist in \"Status\" enum.", $error->clientMessage());
+            }
+        }
+
+        $this->expectExceptionMessage('Value 1 does not exist in "Status" enum.');
+        $status->parseValue(1);
+    }
+
+    #[Test]
+    public function aRepeatedNameIsRejected(): void
+    {
+        $this->expectException(SchemaException::class);
+        $this->expectExceptionMessage('[GQL_2605] Value "ACTIVE" is defined more than once in enum Status.');
+
+        new EnumType('Status', ['ACTIVE', 'ACTIVE']);
+    }
+
+    #[Test]
+    public function aNameAlsoGivenAsAKeyIsRejected(): void
+    {
+        $this->expectException(SchemaException::class);
+
+        new EnumType('Status', ['ACTIVE', 'ACTIVE' => 1]);
     }
 }
