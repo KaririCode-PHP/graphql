@@ -235,6 +235,14 @@ results are in
 [docs/quality/QD-V433-COMPLIANCE.md](docs/quality/QD-V433-COMPLIANCE.md),
 and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run them.
 
+```bash
+composer install     # the runtime dependencies, from composer.lock
+kcode init           # KaririCode Devkit 1.3.1: the toolchain pinned in devkit.php, into .kcode/
+composer check       # style, PHPStan, Psalm, complexity, the suites, mutation
+composer security    # validate, audit of both locks, secret scan
+composer sbom        # CycloneDX 1.5 to sbom.cdx.json
+```
+
 ## 14. License
 
 MIT © Walmir Silva. See [LICENSE](LICENSE).

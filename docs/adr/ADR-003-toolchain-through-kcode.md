@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — V4.0.0
+Accepted; amended 2026-12-02 (KaririCode Devkit 1.3.1) — V4.0.0
 
 ## Date
 
@@ -27,7 +27,7 @@ the configs a component commits (`'root_configs' => true`).
 - KaririCode Devkit 1.2.2 (`kcode init`, `kcode test`, `kcode run`).
 - kariricode/logging ADR-003, kariricode/service-client ADR-005 and
   kariricode/configurator ADR-009: the same move, with the shared
-  `tools/complexity.php`, `tools/sbom.php` and secret scan.
+  `kcode complexity`, `kcode sbom` and secret scan.
 
 ## Decision
 
@@ -38,7 +38,7 @@ the configs a component commits (`'root_configs' => true`).
 | `composer.lock` | none | committed, resolved from Packagist with a clean Composer home; `export-ignore` |
 | Suites | unit | unit, integration (whole requests) and conformance; warnings, notices, deprecations and risky tests fail |
 | Static analysis | none | PHPStan level max on `src` and `tests` with the strict, PHPUnit and cognitive rules; Psalm level 1 on `src`, no baseline, `#[\Override]` required |
-| Style, complexity | none | PER-CS 3.0 (E-046); `tools/complexity.php` with an empty baseline |
+| Style, complexity | none | PER-CS 3.0 (E-046); `kcode complexity` with an empty baseline |
 | Mutation, security | none | `composer mutation` (MSI ≥ 80, covered MSI ≥ 80); `composer security`: validation, audit of both locks, secret scan |
 | CI | none | the gates on PHP 8.4 with pcov, kcode pinned by version and SHA-256, actions by commit SHA; the suites on PHP 8.5 with the lowest versions the constraints allow |
 | `extra` | `arfa` | `kariricode`: `arfa` 1.3 level 1, `asvs` 5.0 level 2, `spec` 4.3.3, `error-code-range` GQL 2600–2699; `branch-alias` `4.x-dev` |
@@ -49,6 +49,13 @@ Psalm 6.19 does not model PHP 8.4 interface properties
 suppresses `NoInterfaceProperties`, as kariricode/console does. PHP
 enforces those properties on every implementation and PHPStan checks
 them.
+
+Amended 2026-12-02: the complexity check, the secret scan and the SBOM
+run from KaririCode Devkit 1.3.1 (`kcode complexity`, `kcode secret:scan`,
+`kcode sbom`), which ships them since 1.3.0. The copies in `tools/` are
+gone, `tools/complexity-baseline.json` lists the accepted breaches, CI
+pins kcode 1.3.1 by version and SHA-256, and the tool versions pinned in
+`devkit.php` do not change.
 
 ## Consequences
 
@@ -75,6 +82,6 @@ them.
 ## References
 
 - KaririCode Specification V4.3.3 §13, §19, §24, §25, §29, §30, §31, §32; errata E-045, E-046.
-- KaririCode Devkit 1.2.2: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.2.2
+- KaririCode Devkit 1.3.1: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1
 - kariricode/logging ADR-003, kariricode/console `psalm.xml`.
 - ADR-002, ADR-004.

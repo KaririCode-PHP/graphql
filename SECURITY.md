@@ -60,7 +60,7 @@ Level 2 is the target. The controls above map to these tests:
 | Input coerced before resolvers | `ValueCoercerTest`, `OperationValidatorTest::literalArgumentValuesAreCheckedAgainstTheirTypes` |
 | Mutations only over POST | `GraphQLNormalizerTest::otherRequestsAreLeftToOtherNormalizers` |
 | Per-request caches | `DataLoaderTest`, the conformance rule on static state |
-| No secrets committed | `tools/secret-scan.php` and its self-test |
+| No secrets committed | `kcode secret:scan` and its self-test |
 
 ## Supply Chain
 
