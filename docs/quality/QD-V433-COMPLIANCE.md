@@ -2,7 +2,7 @@
 
 - **Status: PASS** (automated gates)
 - **Date:** 2026-11-28
-- **Component:** kariricode/graphql 4.0.0; kariricode/exception ^2.0.2 (2.0.2 locked), kariricode/router ^4.1 (4.1.0 locked), psr/http-message ^2.0 (2.0 locked); kariricode/contract 2.12.1 through the exception package
+- **Component:** kariricode/graphql 4.0.0; kariricode/exception ^2.0.3 (2.0.3 locked), kariricode/router ^4.1 (4.1.0 locked), psr/http-message ^2.0 (2.0 locked); kariricode/contract 2.12.1 through the exception package
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; GraphQL October 2021
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
@@ -60,7 +60,7 @@ kariricode/router 4.1.0, psr/http-message 2.0).
 | Toolchain | KaririCode Devkit 1.2.2 with the root configs (ADR-003): PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2 and phpstan-phpunit 2.1.4, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.5, tomasvotruba/cognitive-complexity 1.2.0 |
 | Lock | `composer.lock` resolved from Packagist with a clean Composer home; no path repository |
 | `extra.kariricode` (gate G4, errata E-044) | `arfa` 1.3 level 1, `asvs` 5.0 level 2, `spec` 4.3.3, `error-code-range` GQL 2600–2699 |
-| Error codes | `GqlCode`, 21 codes in 2601–2690, prefix GQL; the installed kariricode/exception 2.0.2 lists the block as claimed, and its main records the codes (§8) |
+| Error codes | `GqlCode`, 21 codes in 2601–2690, prefix GQL; the installed kariricode/exception 2.0.3, the lowest version allowed, lists the block as claimed, with its codes (§8) |
 
 ## 3. Conformance Rules (§29.2)
 
@@ -178,6 +178,6 @@ The escaped mutants are equivalent:
 | # | Item | Closes when |
 |---|---|---|
 | 1 | G3: independent review for P0 findings | a second reviewer signs off |
-| 2 | kariricode/exception's main records the GQL codes; the installed 2.0.2 lists the block as claimed without them | a kariricode/exception release ships the row |
+| 2 | Closed 2026-12-06: kariricode/exception 2.0.3 lists GQL 2600–2699 as claimed, with its codes; `composer.json` requires ^2.0.3, the lock holds 2.0.3, and `CodeBlockRegistryTest` requires the claim (the runs cited above used 2.0.2) | closed |
 | 3 | Subscriptions, introspection, interfaces implementing interfaces, full field merging (ADR-007) | an ADR adds each |
 | 4 | Escaped mutants (§7) | each is killed by a test or stays documented as equivalent |

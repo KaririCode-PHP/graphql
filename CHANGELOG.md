@@ -73,7 +73,7 @@ Specification V4.3.3.
 
 **Changed**
 
-- Requires PHP ^8.4, `kariricode/exception` ^2.0.2, `kariricode/router`
+- Requires PHP ^8.4, `kariricode/exception` ^2.0.3, `kariricode/router`
   ^4.1 and `psr/http-message` ^2.0; `composer.lock` is committed and the
   gates run through KaririCode Devkit (ADR-003).
 
