@@ -99,10 +99,10 @@ and the CHANGELOG headings; and that the README, SECURITY.md,
 CONTRIBUTING.md, the ADRs, the SPEC, this record and the sources cite
 Spec V4.3.3. CHANGELOG.md keeps the record of the tarball.
 
-`CodeBlockRegistryTest` checks that `GqlCode` is a valid code table, that
-the installed CODE-BLOCKS.md leaves 2600–2699 and the prefix GQL to this
-package (and, where it lists the block, that the row matches), and the
-documented sub-ranges.
+`CodeBlockRegistryTest` checks that `GqlCode` is a valid code table,
+that the installed CODE-BLOCKS.md lists 2600–2699 under GQL for this
+package, as claimed or released, with no other row overlapping it, and
+the documented sub-ranges.
 
 ## 4. Error Model (§8)
 
