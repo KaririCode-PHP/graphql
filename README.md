@@ -1,6 +1,7 @@
 # KaririCode GraphQL
 
 [![CI](https://github.com/KaririCode-PHP/graphql/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/graphql/actions/workflows/ci.yml)
+[![Packagist](https://img.shields.io/packagist/v/kariricode/graphql)](https://packagist.org/packages/kariricode/graphql)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
