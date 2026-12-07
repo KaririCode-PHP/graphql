@@ -1,22 +1,45 @@
 # KaririCode GraphQL
 
 [![CI](https://github.com/KaririCode-PHP/graphql/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/graphql/actions/workflows/ci.yml)
-![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777BB4)
-![GraphQL October 2021](https://img.shields.io/badge/GraphQL-October%202021-E10098)
-![ARFA 1.3 level 1](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)
-![License MIT](https://img.shields.io/badge/license-MIT-green)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
 
-GraphQL execution for PHP 8.4 over a typed operation model: a schema
-that is validated when it is built, requests validated against it with
-depth and size limits, variables and arguments coerced to their types,
-values completed with null propagation, Deferred values that let a
-DataLoader batch each level of a query, resolver errors that reach the
-client only when the application marks them safe, and a request
-normalizer for kariricode/router. The engine never parses text: a
-parser builds the operation as values. Part of the KaririCode
-Framework; Spec V4.3.3, ARFA 1.3 level 1.
+GraphQL execution over a typed operation model, with request limits, DataLoader batching and masked errors.
 
-## 1. Features
+GraphQL execution for PHP 8.4 over a typed operation model: a schema that is
+validated when it is built, requests validated against it with depth and size
+limits, variables and arguments coerced to their types, values completed with
+null propagation, Deferred values that let a DataLoader batch each level of a
+query, resolver errors that reach the client only when the application marks
+them safe, and a request normalizer for kariricode/router. The engine never
+parses text: a parser builds the operation as values.
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [The operation model](#the-operation-model)
+- [Types and schema](#types-and-schema)
+- [Execution](#execution)
+- [Deferred values and DataLoader](#deferred-values-and-dataloader)
+- [Errors in responses](#errors-in-responses)
+- [Router integration](#router-integration)
+- [Not in 4.0](#not-in-40)
+- [Architecture](#architecture)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Features
 
 - **Typed operation model** — `Operation`, `Field`, `InlineFragment`,
   `Directive`, `Variable`, `EnumLiteral`, `VariableDefinition`; values
@@ -46,16 +69,18 @@ Framework; Spec V4.3.3, ARFA 1.3 level 1.
   `GRAPHQL_QUERY`, `GRAPHQL_MUTATION`, `GRAPHQL_SUBSCRIPTION` and
   refuses mutations over GET (ADR-002).
 
-## 2. Installation
+## Requirements
+
+PHP 8.4 or later; the runtime needs `kariricode/exception`,
+`kariricode/router` and `psr/http-message`.
+
+## Installation
 
 ```bash
 composer require kariricode/graphql
 ```
 
-PHP 8.4 or later; the runtime needs `kariricode/exception`,
-`kariricode/router` and `psr/http-message`.
-
-## 3. Quick Start
+## Usage
 
 ```php
 use KaririCode\GraphQL\Definition\{Argument, FieldDefinition};
@@ -91,7 +116,7 @@ echo json_encode($result->toResponse(), JSON_THROW_ON_ERROR);
 // {"data":{"user":{"name":"Ana","friends":[{"name":"Bia"}]}}}
 ```
 
-## 4. The Operation Model
+## The operation model
 
 A parser turns the text of a request into an `Operation`. Argument
 values are literals: null, booleans, numbers, strings, lists, maps for
@@ -108,7 +133,7 @@ new Field('search', selectionSet: [new Field('__typename'), new InlineFragment([
 new Field('users', ['filter' => ['role' => new EnumLiteral('ADMIN'), 'first' => new Variable('n')]], [new Field('id')], directives: [new Directive('include', ['if' => new Variable('withUsers')])]);
 ```
 
-## 5. Types and Schema
+## Types and schema
 
 ```php
 $node = new InterfaceType('Node', [new FieldDefinition('id', new NonNullType('ID'))]);
@@ -131,7 +156,7 @@ the object type of a value through `resolveType`, the possible types'
 `isTypeOf`, or a `__typename` key or property. The schema throws
 `SchemaException` for a rule it breaks.
 
-## 6. Execution
+## Execution
 
 ```php
 $executor = new Executor(
@@ -147,7 +172,7 @@ coercion has `errors` and no `data`; an executed one has `data`, with
 null and an error where a field failed. Mutation root fields run one
 after another.
 
-## 7. Deferred Values and DataLoader
+## Deferred values and DataLoader
 
 ```php
 $users = new DataLoader(static fn (array $ids): array => $repository->findByIds($ids)); // [id => user]
@@ -158,7 +183,7 @@ The executor runs Deferred values after every field of the level has
 been resolved, so the authors of all posts load in one call. Results
 are cached per loader: create the loaders per request, in the context.
 
-## 8. Errors in Responses
+## Errors in responses
 
 | Code (`extensions.code`) | When |
 |---|---|
@@ -175,7 +200,40 @@ final class PostNotFound extends DomainException implements ClientSafe
 }
 ```
 
-## 9. Exceptions
+## Router integration
+
+```php
+$routes->route([OperationType::Query->routerMethod(), OperationType::Mutation->routerMethod()], '/graphql', $handler);
+
+// in the middleware that parsed the body:
+$request = $request->withAttribute(GraphQLNormalizer::ATTRIBUTE, $operation);
+$normalized = (new GraphQLNormalizer())->normalize($request); // GRAPHQL_QUERY /graphql
+```
+
+A mutation is claimed only from POST.
+
+## Not in 4.0
+
+Subscriptions are rejected (the router method exists), introspection
+(`__schema`, `__type`) is not offered, named fragments arrive expanded
+by the parser, custom directives other than `@skip` and `@include` are
+rejected, interfaces cannot implement interfaces, and field merging is
+checked for names and arguments only (ADR-007).
+
+## Architecture
+
+```
+Executor::execute(operation, variables, root, context)
+  ├── OperationValidator     limits, then the rules of §5     → errors, no data
+  ├── ValueCoercer           variables                         → errors, no data
+  └── Run                    collect, resolve, complete, Deferred queue
+        └── ExecutionResult  data + field errors (masked unless ClientSafe)
+```
+
+ADRs in [docs/adr](docs/adr), the specification in
+[docs/spec/SPEC-001-graphql-architecture.md](docs/spec/SPEC-001-graphql-architecture.md).
+
+## Errors
 
 Every exception implements `GraphQLException` and carries a `GqlCode`;
 messages start with `[GQL_<code>]`.
@@ -189,46 +247,20 @@ messages start with `[GQL_<code>]`.
 | `UnsupportedRequestException` | Validation | 2680 a request the normalizer does not claim |
 | `ConfigurationException` | Configuration | 2690 a setting out of range |
 
-## 10. Router Integration
+## Conformance
 
-```php
-$routes->route([OperationType::Query->routerMethod(), OperationType::Mutation->routerMethod()], '/graphql', $handler);
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 2 |
+| Error codes | GQL 2600–2699 |
 
-// in the middleware that parsed the body:
-$request = $request->withAttribute(GraphQLNormalizer::ATTRIBUTE, $operation);
-$normalized = (new GraphQLNormalizer())->normalize($request); // GRAPHQL_QUERY /graphql
-```
+The quality gates and their latest results:
+[QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
 
-A mutation is claimed only from POST.
+## Development
 
-## 11. Security
-
-Depth and size limits before any resolver; no introspection; resolver
-messages masked unless `ClientSafe`; output errors name the type of a
-value, never the value; inputs echoed in errors are cut short; mutations
-refused over GET by the normalizer; DataLoader caches scoped to the
-instance. See [SECURITY.md](SECURITY.md) for the threat model.
-
-## 12. Not in 4.0
-
-Subscriptions are rejected (the router method exists), introspection
-(`__schema`, `__type`) is not offered, named fragments arrive expanded
-by the parser, custom directives other than `@skip` and `@include` are
-rejected, interfaces cannot implement interfaces, and field merging is
-checked for names and arguments only (ADR-007).
-
-## 13. Architecture and Quality
-
-```
-Executor::execute(operation, variables, root, context)
-  ├── OperationValidator     limits, then the rules of §5     → errors, no data
-  ├── ValueCoercer           variables                         → errors, no data
-  └── Run                    collect, resolve, complete, Deferred queue
-        └── ExecutionResult  data + field errors (masked unless ClientSafe)
-```
-
-ADRs in [docs/adr](docs/adr), the specification in
-[docs/spec/SPEC-001-graphql-architecture.md](docs/spec/SPEC-001-graphql-architecture.md).
 The gates of KaririCode Specification V4.3.3 §29.1 run through
 KaririCode Devkit (`composer check`, `composer security`); the measured
 results are in
@@ -243,6 +275,35 @@ composer security    # validate, audit of both locks, secret scan
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 ```
 
-## 14. License
+## Documentation
 
-MIT © Walmir Silva. See [LICENSE](LICENSE).
+- [SPEC-001: KaririCode\GraphQL 4.0](docs/spec/SPEC-001-graphql-architecture.md)
+- [Architecture decision records](docs/adr) (7)
+- [QD-V433-COMPLIANCE: kariricode/graphql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
+- [KaririCode\GraphQL — Documentation](docs/README.md)
+
+## Security
+
+Depth and size limits before any resolver; no introspection; resolver
+messages masked unless `ClientSafe`; output errors name the type of a
+value, never the value; inputs echoed in errors are cut short; mutations
+refused over GET by the normalizer; DataLoader caches scoped to the
+instance. See [SECURITY.md](SECURITY.md) for the threat model.
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/graphql/issues); pull requests
+must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © Walmir Silva
