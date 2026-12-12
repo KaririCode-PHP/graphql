@@ -127,6 +127,12 @@ fragment's type condition. A `Location` on a field gives errors their
 `locations`.
 
 ```php
+use KaririCode\GraphQL\Language\Directive;
+use KaririCode\GraphQL\Language\EnumLiteral;
+use KaririCode\GraphQL\Language\Field;
+use KaririCode\GraphQL\Language\InlineFragment;
+use KaririCode\GraphQL\Language\Variable;
+
 // { search { __typename ... on Post { title } } }
 new Field('search', selectionSet: [new Field('__typename'), new InlineFragment([new Field('title')], typeCondition: 'Post')]);
 
@@ -137,6 +143,18 @@ new Field('users', ['filter' => ['role' => new EnumLiteral('ADMIN'), 'first' => 
 ## Types and schema
 
 ```php
+// illustrative — the Role enum and the resolvers are your application's
+use KaririCode\GraphQL\Definition\Argument;
+use KaririCode\GraphQL\Type\EnumType;
+use KaririCode\GraphQL\Definition\FieldDefinition;
+use KaririCode\GraphQL\Type\InputObjectType;
+use KaririCode\GraphQL\Type\InterfaceType;
+use KaririCode\GraphQL\Type\NonNullType;
+use KaririCode\GraphQL\Type\ObjectType;
+use KaririCode\GraphQL\Type\ScalarType;
+use KaririCode\GraphQL\Schema\Schema;
+use KaririCode\GraphQL\Type\UnionType;
+
 $node = new InterfaceType('Node', [new FieldDefinition('id', new NonNullType('ID'))]);
 $role = EnumType::fromEnum('Role', Role::class);            // or new EnumType('Role', ['ADMIN', 'GUEST'])
 $post = new ObjectType('Post', [
@@ -160,6 +178,10 @@ the object type of a value through `resolveType`, the possible types'
 ## Execution
 
 ```php
+// illustrative — $schema is the schema of the previous example
+use KaririCode\GraphQL\Execution\ExecutionLimits;
+use KaririCode\GraphQL\Execution\Executor;
+
 $executor = new Executor(
     $schema,
     new ExecutionLimits(maxDepth: 10, maxFields: 500),
@@ -176,6 +198,9 @@ after another.
 ## Deferred values and DataLoader
 
 ```php
+use KaririCode\GraphQL\DataLoader\DataLoader;
+use KaririCode\GraphQL\Definition\FieldDefinition;
+
 $users = new DataLoader(static fn (array $ids): array => $repository->findByIds($ids)); // [id => user]
 $author = new FieldDefinition('author', 'User', resolver: static fn (array $post): Deferred => $users->load($post['authorId']));
 ```
@@ -194,6 +219,7 @@ are cached per loader: create the loaders per request, in the context.
 | your own | a `ClientSafe` exception's `extensions()` |
 
 ```php
+// illustrative — a class of your application
 final class PostNotFound extends DomainException implements ClientSafe
 {
     public function clientMessage(): string { return 'Post not found.'; }
@@ -204,6 +230,10 @@ final class PostNotFound extends DomainException implements ClientSafe
 ## Router integration
 
 ```php
+// illustrative — needs kariricode/router and your handler
+use KaririCode\GraphQL\Integration\GraphQLNormalizer;
+use KaririCode\GraphQL\Enum\OperationType;
+
 $routes->route([OperationType::Query->routerMethod(), OperationType::Mutation->routerMethod()], '/graphql', $handler);
 
 // in the middleware that parsed the body:
