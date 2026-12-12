@@ -51,7 +51,7 @@ a fault of the server never shows its message.
 - Clients that matched `INTERNAL_SERVER_ERROR` for these failures see the
   category instead; the change ships as a fix in 4.1.0.
 - The package requires kariricode/exception `^2.1` (and through it
-  kariricode/contract `^2.14`).
+  kariricode/contract `^2.14.1`).
 
 ## Alternatives Considered
 

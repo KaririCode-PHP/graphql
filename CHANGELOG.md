@@ -20,7 +20,7 @@ follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Requires kariricode/exception `^2.1` (and through it kariricode/contract
-  `^2.14`).
+  `^2.14.1`).
 
 ## [4.0.0] — 2026-11-28
 
