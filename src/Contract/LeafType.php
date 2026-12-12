@@ -30,6 +30,8 @@ use KaririCode\GraphQL\Exception\CoercionException;
  *     ScalarTypeName::Int->type()->serialize('42'); // 42
  *
  * References: GraphQL October 2021 §3.5 (scalars) and §3.9 (enums).
+ *
+ * @api
  */
 interface LeafType extends NamedType, InputType, OutputType
 {

@@ -39,6 +39,8 @@ use Throwable;
  *     $author = new FieldDefinition('author', 'User', resolver: static fn (array $post): Deferred => $users->load($post['authorId']));
  *
  * References: ADR-006; the DataLoader pattern (graphql/dataloader).
+ *
+ * @api
  */
 final class DataLoader
 {

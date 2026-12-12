@@ -25,6 +25,8 @@ namespace KaririCode\GraphQL\Language;
  *
  * References: GraphQL October 2021 §2.4 (selection sets) and §2.8
  * (fragments).
+ *
+ * @api
  */
 interface Selection
 {

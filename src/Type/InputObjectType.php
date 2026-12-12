@@ -32,6 +32,8 @@ use KaririCode\GraphQL\Definition\Argument;
  *     ]);
  *
  * References: GraphQL October 2021 §3.10 (input objects).
+ *
+ * @api
  */
 final readonly class InputObjectType implements NamedType, InputType
 {

@@ -29,6 +29,8 @@ use KaririCode\Exception\ValidationException;
  *     }
  *
  * References: kariricode/router RequestNormalizer; ADR-002.
+ *
+ * @api
  */
 final class UnsupportedRequestException extends ValidationException implements GraphQLException
 {

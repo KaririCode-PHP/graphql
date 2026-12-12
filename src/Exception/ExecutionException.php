@@ -27,6 +27,8 @@ use KaririCode\Exception\RuntimeException;
  *     throw ExecutionException::invalidBatchResult('string');
  *
  * References: ADR-005; ADR-006.
+ *
+ * @api
  */
 final class ExecutionException extends RuntimeException implements GraphQLException
 {

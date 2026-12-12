@@ -35,6 +35,8 @@ use KaririCode\GraphQL\Type\ObjectType;
  *
  * References: GraphQL October 2021 §3.7 (IsValidImplementationFieldType),
  * §5.5.2.3 (fragment spread is possible) and §5.8.5 (AreTypesCompatible).
+ *
+ * @api
  */
 final readonly class TypeComparator
 {

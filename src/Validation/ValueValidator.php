@@ -44,6 +44,8 @@ use Throwable;
  *
  * References: GraphQL October 2021 §5.6.1 (values of correct type) and
  * §5.6.4 (input object required fields).
+ *
+ * @api
  */
 final readonly class ValueValidator
 {

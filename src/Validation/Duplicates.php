@@ -26,6 +26,8 @@ namespace KaririCode\GraphQL\Validation;
  *
  * References: GraphQL October 2021 §3.6 (unique names), §5.7.3 (directives
  * are unique per location) and §5.8.1 (variable uniqueness).
+ *
+ * @api
  */
 final class Duplicates
 {

@@ -28,6 +28,8 @@ use KaririCode\GraphQL\Error\GraphQLError;
  *     $coerced->values; // ['first' => 5]
  *
  * References: GraphQL October 2021 §6.1.2 (CoerceVariableValues).
+ *
+ * @api
  */
 final readonly class VariableValues
 {

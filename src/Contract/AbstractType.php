@@ -30,6 +30,8 @@ use Closure;
  *
  * References: GraphQL October 2021 §3.7 (interfaces), §3.8 (unions) and
  * §6.4.3 (ResolveAbstractType); ADR-001.
+ *
+ * @api
  */
 interface AbstractType extends CompositeType
 {

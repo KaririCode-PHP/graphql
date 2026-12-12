@@ -34,6 +34,8 @@ use Throwable;
  *
  * References: OWASP ASVS 5.0 V16.5.1 (generic errors to the consumer);
  * GraphQL October 2021 §7.1.2 (errors); ADR-005.
+ *
+ * @api
  */
 interface ClientSafe extends Throwable
 {

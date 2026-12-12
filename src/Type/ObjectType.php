@@ -35,6 +35,8 @@ use KaririCode\GraphQL\Definition\FieldDefinition;
  *     ], interfaces: ['Node']);
  *
  * References: GraphQL October 2021 §3.6 (objects) and §3.7 (interfaces).
+ *
+ * @api
  */
 final readonly class ObjectType implements CompositeType
 {

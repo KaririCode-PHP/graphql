@@ -30,6 +30,8 @@ use KaririCode\GraphQL\Contract\Type;
  *     new ListType(new NonNullType('String')); // [String!]
  *
  * References: GraphQL October 2021 §3.11 (list).
+ *
+ * @api
  */
 final readonly class ListType implements InputType, OutputType
 {

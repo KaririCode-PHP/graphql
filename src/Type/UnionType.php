@@ -30,6 +30,8 @@ use KaririCode\GraphQL\Contract\NamedType;
  *     $result = new UnionType('SearchResult', ['User', 'Post']);
  *
  * References: GraphQL October 2021 §3.8 (unions).
+ *
+ * @api
  */
 final readonly class UnionType implements AbstractType
 {

@@ -26,6 +26,8 @@ namespace KaririCode\GraphQL\Language;
  *
  * References: GraphQL October 2021 §2.12 (directives) and §3.13.1–§3.13.2
  * (@skip, @include).
+ *
+ * @api
  */
 final readonly class Directive
 {

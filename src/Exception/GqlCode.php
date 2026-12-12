@@ -33,6 +33,8 @@ use KaririCode\Exception\ErrorCode;
  *     $error->errorCode === GqlCode::UnknownType; // [GQL_2604]
  *
  * References: ADR-004; kariricode/exception CODE-BLOCKS.md.
+ *
+ * @api
  */
 enum GqlCode: int implements ErrorCode
 {

@@ -24,6 +24,8 @@ namespace KaririCode\GraphQL\Contract;
  *     $schema->type('User')?->name; // 'User'
  *
  * References: GraphQL October 2021 §2.1.9 (names) and §3.
+ *
+ * @api
  */
 interface NamedType extends Type
 {

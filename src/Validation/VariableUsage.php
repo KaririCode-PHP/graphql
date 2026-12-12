@@ -28,6 +28,8 @@ use KaririCode\GraphQL\Language\Location;
  *
  * References: GraphQL October 2021 §5.8.5 (all variable usages are
  * allowed).
+ *
+ * @api
  */
 final readonly class VariableUsage
 {

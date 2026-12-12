@@ -30,6 +30,8 @@ use KaririCode\GraphQL\Type\NonNullType;
  *
  * References: GraphQL October 2021 §3.6.1 (field arguments) and §3.10
  * (input objects).
+ *
+ * @api
  */
 final readonly class Argument
 {

@@ -34,6 +34,8 @@ use KaririCode\GraphQL\Contract\ClientSafe;
  *
  * References: GraphQL October 2021 §3.5 (scalar coercion), §3.9 (enum
  * coercion) and §6.4.3 (value completion); ADR-005.
+ *
+ * @api
  */
 final class CoercionException extends ValidationException implements GraphQLException, ClientSafe
 {

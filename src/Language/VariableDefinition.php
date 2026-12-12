@@ -32,6 +32,8 @@ use KaririCode\GraphQL\Definition\Undefined;
  *
  * References: GraphQL October 2021 §2.10 (variables) and §6.1.2
  * (CoerceVariableValues).
+ *
+ * @api
  */
 final readonly class VariableDefinition
 {

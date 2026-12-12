@@ -27,6 +27,8 @@ use KaririCode\GraphQL\Exception\InvalidOperationException;
  *
  * References: GraphQL October 2021 §7.1.2 (error result format,
  * locations).
+ *
+ * @api
  */
 final readonly class Location
 {

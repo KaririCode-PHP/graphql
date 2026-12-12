@@ -27,6 +27,8 @@ use KaririCode\GraphQL\Contract\Type;
  *     Notation::of(new NonNullType(new ListType('User'))); // '[User]!'
  *
  * References: GraphQL October 2021 §2.11 (type references).
+ *
+ * @api
  */
 final class Notation
 {

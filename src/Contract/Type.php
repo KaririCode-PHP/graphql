@@ -27,5 +27,7 @@ namespace KaririCode\GraphQL\Contract;
  *
  * References: GraphQL October 2021 §3 (type system) and §3.11 (wrapping
  * types).
+ *
+ * @api
  */
 interface Type {}

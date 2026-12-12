@@ -38,6 +38,8 @@ use KaririCode\GraphQL\Type\UnionType;
  *     $types = (new TypeCollector())->collect([$query, null, null, $user]);
  *
  * References: GraphQL October 2021 §3.3 (schema: all types).
+ *
+ * @api
  */
 final class TypeCollector
 {

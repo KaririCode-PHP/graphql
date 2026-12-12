@@ -26,6 +26,8 @@ namespace KaririCode\GraphQL\Enum;
  *
  * References: GraphQL October 2021 §2.3 (operations) and §6.2
  * (executing operations); ADR-002.
+ *
+ * @api
  */
 enum OperationType
 {

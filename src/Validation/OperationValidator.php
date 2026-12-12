@@ -33,6 +33,8 @@ use KaririCode\GraphQL\Schema\Schema;
  *
  * References: GraphQL October 2021 §5 (validation) and §6.1 (a request
  * is validated before it runs); ADR-007.
+ *
+ * @api
  */
 final readonly class OperationValidator
 {

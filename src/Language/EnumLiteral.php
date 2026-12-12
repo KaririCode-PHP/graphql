@@ -28,6 +28,8 @@ use KaririCode\GraphQL\Exception\InvalidOperationException;
  *     new Field('users', arguments: ['status' => new EnumLiteral('ACTIVE')], selectionSet: [new Field('id')]);
  *
  * References: GraphQL October 2021 §2.9.6 (enum value).
+ *
+ * @api
  */
 final readonly class EnumLiteral
 {

@@ -30,6 +30,8 @@ use KaririCode\GraphQL\Language\Location;
  *     $error->toResponse(); // ['message' => 'Post not found.', 'path' => ['post'], 'extensions' => ['code' => 'NOT_FOUND']]
  *
  * References: GraphQL October 2021 §7.1.2 (errors).
+ *
+ * @api
  */
 final readonly class GraphQLError
 {

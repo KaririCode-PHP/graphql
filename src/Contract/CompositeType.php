@@ -25,5 +25,7 @@ namespace KaririCode\GraphQL\Contract;
  *
  * References: GraphQL October 2021 §5.3.3 (leaf field selections) and
  * §5.5.1.3 (fragments on composite types).
+ *
+ * @api
  */
 interface CompositeType extends NamedType, OutputType {}

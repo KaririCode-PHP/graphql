@@ -31,6 +31,8 @@ use KaririCode\GraphQL\Exception\ConfigurationException;
  *
  * References: OWASP ASVS 5.0 V4.3.1 (GraphQL depth and amount
  * limiting); ADR-007.
+ *
+ * @api
  */
 final readonly class ExecutionLimits
 {

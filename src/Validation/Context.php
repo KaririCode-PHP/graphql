@@ -28,6 +28,8 @@ use KaririCode\GraphQL\Language\Location;
  *     $context->error('Unknown directive "@cached".', $field->location);
  *
  * References: GraphQL October 2021 §5 (validation).
+ *
+ * @api
  */
 final class Context
 {

@@ -28,6 +28,8 @@ use KaririCode\GraphQL\Type\ScalarType;
  *     ScalarTypeName::tryFromName('ID')?->type()->serialize(42); // '42'
  *
  * References: GraphQL October 2021 §3.5 (scalars).
+ *
+ * @api
  */
 enum ScalarTypeName
 {

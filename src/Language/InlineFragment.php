@@ -30,6 +30,8 @@ use KaririCode\GraphQL\Exception\InvalidOperationException;
  *
  * References: GraphQL October 2021 §2.8.2 (inline fragments) and
  * §6.3.2 (DoesFragmentTypeApply).
+ *
+ * @api
  */
 final readonly class InlineFragment implements Selection
 {
