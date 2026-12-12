@@ -6,6 +6,7 @@ namespace KaririCode\GraphQL\Execution;
 
 use ArrayAccess;
 use Closure;
+use KaririCode\Exception\Failure;
 use KaririCode\GraphQL\Contract\AbstractType;
 use KaririCode\GraphQL\Contract\ClientSafe;
 use KaririCode\GraphQL\Contract\LeafType;
@@ -373,7 +374,35 @@ final class Run
             return new GraphQLError(message: $error->clientMessage(), locations: $position->locations(), path: $position->path, extensions: $error->extensions());
         }
 
+        $failure = Failure::of($error);
+
+        if ($failure->category->isClientFault()) {
+            return new GraphQLError(message: $failure->message, locations: $position->locations(), path: $position->path, extensions: self::extensionsOf($failure));
+        }
+
         return new GraphQLError(message: 'Internal server error.', locations: $position->locations(), path: $position->path, extensions: ['code' => GraphQLError::INTERNAL_SERVER_ERROR]);
+    }
+
+    /**
+     * A fault the caller can act on keeps its meaning (KaririCode
+     * Specification ADR-001): extensions.code is its category, reason the
+     * component's code, retryAfterSeconds the delay (ADR-008).
+     *
+     * @return array<string, int|string>
+     */
+    private static function extensionsOf(Failure $failure): array
+    {
+        $extensions = ['code' => $failure->category->value];
+
+        if ($failure->code !== null) {
+            $extensions['reason'] = $failure->code;
+        }
+
+        if ($failure->retryAfterSeconds !== null) {
+            $extensions['retryAfterSeconds'] = $failure->retryAfterSeconds;
+        }
+
+        return $extensions;
     }
 
     /** A nullable position turns a propagated null into null; a non-null one keeps passing it up. */

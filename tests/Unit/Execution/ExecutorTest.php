@@ -169,6 +169,32 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    public function aFaultTheCallerCanActOnKeepsItsCategoryAsTheCode(): void
+    {
+        $schema = new Schema(new ObjectType('Query', [
+            new FieldDefinition('post', 'String', resolver: static fn(): never => throw new class ('[BL_7210] No post has that id.') extends \OutOfBoundsException implements \KaririCode\Contract\Exception\NotFound {}),
+            new FieldDefinition('me', 'String', resolver: static fn(): never => throw new class ('token signed with retired key k1') extends \RuntimeException implements \KaririCode\Contract\Exception\Unauthenticated {}),
+            new FieldDefinition('feed', 'String', resolver: static fn(): never => throw new class (30) extends \RuntimeException implements \KaririCode\Contract\Exception\ResourceExhausted {
+                public function __construct(public readonly ?int $retryAfterSeconds)
+                {
+                    parent::__construct('quota of the tenant used up');
+                }
+            }),
+        ]));
+
+        $result = (new Executor($schema))->execute(new Operation(OperationType::Query, [new Field('post'), new Field('me'), new Field('feed')]));
+
+        self::assertSame([
+            'errors' => [
+                ['message' => 'No post has that id.', 'path' => ['post'], 'extensions' => ['code' => 'NOT_FOUND', 'reason' => 'BL_7210']],
+                ['message' => 'The request is not authenticated.', 'path' => ['me'], 'extensions' => ['code' => 'UNAUTHENTICATED']],
+                ['message' => 'Too many requests; try again later.', 'path' => ['feed'], 'extensions' => ['code' => 'RESOURCE_EXHAUSTED', 'retryAfterSeconds' => 30]],
+            ],
+            'data' => ['post' => null, 'me' => null, 'feed' => null],
+        ], $result->toResponse());
+    }
+
+    #[Test]
     public function aFieldErrorBecomesNullWithAnErrorAtItsPath(): void
     {
         $errors = [];

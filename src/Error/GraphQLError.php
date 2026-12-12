@@ -16,7 +16,9 @@ use KaririCode\GraphQL\Language\Location;
  * executor sets extensions.code: GRAPHQL_VALIDATION_FAILED for a request
  * validation rejects, BAD_USER_INPUT for variables and arguments that do
  * not coerce, INTERNAL_SERVER_ERROR for a failure the client cannot fix;
- * a ClientSafe exception supplies its own extensions.
+ * a ClientSafe exception supplies its own extensions, and an exception of
+ * a kariricode/contract family the client can act on carries its category,
+ * such as NOT_FOUND (ADR-008).
  *
  * Preconditions: the message holds nothing internal; the executor masks
  * every exception that is not ClientSafe (ADR-005).

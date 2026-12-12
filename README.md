@@ -66,8 +66,9 @@ parses text: a parser builds the operation as values.
 - **Deferred values and DataLoader** — keys requested by one level are
   fetched in one batch, per request (ADR-006).
 - **Masked errors** — exceptions become "Internal server error." unless
-  they implement `ClientSafe`; every field error reaches `onError`
-  (ADR-005).
+  they implement `ClientSafe` or belong to a kariricode/contract family the
+  caller can act on, which keeps its category as `extensions.code`; every
+  field error reaches `onError` (ADR-005, ADR-008).
 - **Router integration** — `GraphQLNormalizer` maps operations to
   `GRAPHQL_QUERY`, `GRAPHQL_MUTATION`, `GRAPHQL_SUBSCRIPTION` and
   refuses mutations over GET (ADR-002).
@@ -225,7 +226,8 @@ are cached per loader: create the loaders per request, in the context.
 |---|---|
 | `GRAPHQL_VALIDATION_FAILED` | the operation breaks a validation rule or a limit |
 | `BAD_USER_INPUT` | a variable or argument does not coerce |
-| `INTERNAL_SERVER_ERROR` | a resolver failed, a value did not serialize, a non-null field was null |
+| `NOT_FOUND`, `UNAUTHENTICATED`, `PERMISSION_DENIED`, `VALIDATION`, `PROTOCOL`, `CONFLICT`, `RESOURCE_EXHAUSTED` | a resolver threw an exception of that kariricode/contract family; `reason` holds the component's code and `retryAfterSeconds` the delay, when known ([ADR-008](docs/adr/ADR-008-failure-codes-for-client-faults.md)) |
+| `INTERNAL_SERVER_ERROR` | any other resolver failure, a value that did not serialize, a non-null field that was null |
 | your own | a `ClientSafe` exception's `extensions()` |
 
 ```php
@@ -325,7 +327,7 @@ composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 ## Documentation
 
 - [SPEC-001: KaririCode\GraphQL 4.0](docs/spec/SPEC-001-graphql-architecture.md)
-- [Architecture decision records](docs/adr) (7)
+- [Architecture decision records](docs/adr) (8)
 - [QD-V433-COMPLIANCE: kariricode/graphql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
 - [KaririCode\GraphQL — Documentation](docs/README.md)
 
