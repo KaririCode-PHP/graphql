@@ -17,6 +17,8 @@ parsers or pre-parsed (persisted) queries should not need the engine to
 change. But its boundary was an implicit array format:
 
 ```php
+use KaririCode\GraphQL\Enum\OperationType;
+
 $executor->execute(OperationType::Query, ['user' => ['__args' => ['id' => 1], 'name' => true]]);
 ```
 
