@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.1.0] — 2026-12-12
+
 ### Fixed
 
 - A field error that the caller can act on was masked as "Internal server
