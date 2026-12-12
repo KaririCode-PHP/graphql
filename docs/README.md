@@ -33,5 +33,6 @@ kariricode/router ◄── GraphQLNormalizer: GRAPHQL_QUERY | GRAPHQL_MUTATION 
 | [ADR-005](adr/ADR-005-masked-resolver-errors.md) | Field errors masked unless ClientSafe, always reported |
 | [ADR-006](adr/ADR-006-deferred-values-and-batching.md) | Deferred values on a per-execution queue; DataLoader batches |
 | [ADR-007](adr/ADR-007-validation-limits-and-the-executed-subset.md) | Validation, limits and what 4.0 executes |
+| [ADR-008](adr/ADR-008-failure-codes-for-client-faults.md) | A field error the caller can act on keeps its category |
 | [SPEC-001](spec/SPEC-001-graphql-architecture.md) | Component specification |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

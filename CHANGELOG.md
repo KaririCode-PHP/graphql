@@ -6,6 +6,22 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A field error that the caller can act on was masked as "Internal server
+  error.". An exception of a kariricode/contract family the caller can act
+  on (`NotFound`, `Unauthenticated`, `PermissionDenied`, `Validation`,
+  `Protocol`, `Conflict`, `ResourceExhausted`) now carries the text of its
+  kariricode/exception `Failure`, with `extensions.code` its category,
+  `reason` the component's code and `retryAfterSeconds` its delay
+  (ADR-008, KaririCode Specification ADR-001). Faults of the server stay
+  masked as ADR-005 says.
+
+### Changed
+
+- Requires kariricode/exception `^2.1` (and through it kariricode/contract
+  `^2.14`).
+
 ## [4.0.0] — 2026-11-28
 
 The first release published from this repository. The 4.0 line was
