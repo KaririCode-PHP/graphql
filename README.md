@@ -31,6 +31,7 @@ parses text: a parser builds the operation as values.
 - [Router integration](#router-integration)
 - [Not in 4.0](#not-in-40)
 - [Architecture](#architecture)
+- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -209,6 +210,14 @@ $author = new FieldDefinition('author', 'User', resolver: static fn (array $post
 The executor runs Deferred values after every field of the level has
 been resolved, so the authors of all posts load in one call. Results
 are cached per loader: create the loaders per request, in the context.
+
+## Limits
+
+- Subscriptions are rejected and there is no introspection: tools that rely on it (GraphiQL, code generators) need a schema file from the application ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- The validator checks the subset of the specification that execution relies on: two merged fields with different sub-selection shapes run with the first one's arguments, where the specification would reject some of those operations ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- Depth (default 15) and field selections (default 1000) are bounded; there is no cost analysis beyond them ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- Deferred values batch I/O but run it synchronously, not in parallel, and only resolvers written for `load()` batch ([ADR-006](docs/adr/ADR-006-deferred-values-and-batching.md)).
+- A mutation is claimed only from POST ([ADR-002](docs/adr/ADR-002-router-integration.md)).
 
 ## Errors in responses
 
