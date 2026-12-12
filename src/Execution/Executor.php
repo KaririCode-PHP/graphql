@@ -38,6 +38,8 @@ use KaririCode\GraphQL\Validation\OperationValidator;
  *
  * References: GraphQL October 2021 §6.1 (executing requests); ADR-005;
  * ADR-007.
+ *
+ * @api
  */
 final readonly class Executor
 {

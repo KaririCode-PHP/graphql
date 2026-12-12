@@ -25,6 +25,8 @@ namespace KaririCode\GraphQL\Definition;
  *     new EnumType('Role', ['ADMIN' => new EnumValue(Role::Admin), 'GUEST' => new EnumValue(Role::Guest, deprecationReason: 'Use VISITOR.')]);
  *
  * References: GraphQL October 2021 §3.9 (enums).
+ *
+ * @api
  */
 final readonly class EnumValue
 {

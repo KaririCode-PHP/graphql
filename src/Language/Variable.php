@@ -25,6 +25,8 @@ namespace KaririCode\GraphQL\Language;
  *     new Field('user', arguments: ['id' => new Variable('id')], selectionSet: [new Field('name')]);
  *
  * References: GraphQL October 2021 §2.10 (variables).
+ *
+ * @api
  */
 final readonly class Variable
 {

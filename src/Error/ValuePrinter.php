@@ -30,6 +30,8 @@ use KaririCode\GraphQL\Language\Variable;
  *     ValuePrinter::print(['ids' => [1, 2], 'name' => "a\nb"]); // {ids: [1, 2], name: "a\nb"}
  *
  * References: GraphQL October 2021 §2.9 (input values); ADR-005.
+ *
+ * @api
  */
 final class ValuePrinter
 {

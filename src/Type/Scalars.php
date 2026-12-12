@@ -35,6 +35,8 @@ use Stringable;
  *     Scalars::int()->parseValue('7');  // CoercionException: Int cannot represent non-integer value: "7"
  *
  * References: GraphQL October 2021 §3.5.1–§3.5.5.
+ *
+ * @api
  */
 final class Scalars
 {

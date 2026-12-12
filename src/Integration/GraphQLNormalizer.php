@@ -45,6 +45,8 @@ use Psr\Http\Message\ServerRequestInterface;
  *
  * References: kariricode/router RequestNormalizer; GraphQL over HTTP
  * (GET and mutations); ADR-002.
+ *
+ * @api
  */
 final class GraphQLNormalizer implements RequestNormalizer
 {

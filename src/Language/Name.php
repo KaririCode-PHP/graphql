@@ -28,6 +28,8 @@ use KaririCode\GraphQL\Exception\InvalidOperationException;
  *     Name::isValid('1st');     // false
  *
  * References: GraphQL October 2021 §2.1.9 (names).
+ *
+ * @api
  */
 final class Name
 {

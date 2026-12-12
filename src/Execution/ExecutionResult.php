@@ -29,6 +29,8 @@ use KaririCode\GraphQL\Error\GraphQLError;
  *     echo json_encode($result->toResponse(), JSON_THROW_ON_ERROR);
  *
  * References: GraphQL October 2021 §7.1 (response format).
+ *
+ * @api
  */
 final readonly class ExecutionResult
 {

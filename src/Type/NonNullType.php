@@ -32,6 +32,8 @@ use KaririCode\GraphQL\Exception\SchemaException;
  *
  * References: GraphQL October 2021 §3.11 (non-null) and §6.4.4 (handling
  * field errors).
+ *
+ * @api
  */
 final readonly class NonNullType implements InputType, OutputType
 {

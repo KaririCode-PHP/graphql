@@ -32,6 +32,8 @@ use KaririCode\GraphQL\Language\Selection;
  *     $errors = (new LimitChecker(new ExecutionLimits(maxDepth: 5)))->check($operation);
  *
  * References: OWASP ASVS 5.0 V4.3.1; ADR-007.
+ *
+ * @api
  */
 final readonly class LimitChecker
 {

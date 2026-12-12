@@ -50,6 +50,8 @@ use Throwable;
  *
  * References: GraphQL October 2021 §6.1.2 (CoerceVariableValues), §6.4.1
  * (CoerceArgumentValues) and §3.10 (input coercion).
+ *
+ * @api
  */
 final readonly class ValueCoercer
 {

@@ -38,6 +38,8 @@ use UnitEnum;
  *     $role->serialize(Role::Admin); // 'Admin'
  *
  * References: GraphQL October 2021 §3.9 (enums).
+ *
+ * @api
  */
 final readonly class EnumType implements LeafType
 {

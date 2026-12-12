@@ -28,6 +28,8 @@ use KaririCode\GraphQL\Exception\SchemaException;
  *     $index = Members::index([new FieldDefinition('id', 'ID')], 'type User'); // ['id' => FieldDefinition]
  *
  * References: GraphQL October 2021 §3.6 (field names are unique).
+ *
+ * @api
  */
 final class Members
 {

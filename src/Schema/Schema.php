@@ -45,6 +45,8 @@ use KaririCode\GraphQL\Type\UnionType;
  *
  * References: GraphQL October 2021 §3.3 (schema) and §3.6–§3.10 (type
  * validation); ADR-001.
+ *
+ * @api
  */
 final readonly class Schema
 {

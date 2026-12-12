@@ -38,6 +38,8 @@ use KaririCode\GraphQL\Execution\ResolveInfo;
  *     }
  *
  * References: GraphQL October 2021 §6.4.2 (value resolution).
+ *
+ * @api
  */
 interface Resolver
 {

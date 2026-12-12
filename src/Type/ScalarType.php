@@ -34,6 +34,8 @@ use KaririCode\GraphQL\Contract\LeafType;
  *     );
  *
  * References: GraphQL October 2021 §3.5 (scalars).
+ *
+ * @api
  */
 final readonly class ScalarType implements LeafType
 {

@@ -39,6 +39,8 @@ use KaririCode\GraphQL\Type\ObjectType;
  *
  * References: GraphQL October 2021 §6.3.2 (CollectFields,
  * DoesFragmentTypeApply) and §3.13 (@skip, @include).
+ *
+ * @api
  */
 final readonly class FieldCollector
 {

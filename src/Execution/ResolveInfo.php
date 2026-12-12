@@ -32,6 +32,8 @@ use KaririCode\GraphQL\Type\ObjectType;
  *     static fn (mixed $source, array $args, mixed $context, ResolveInfo $info): string => implode('.', $info->path);
  *
  * References: GraphQL October 2021 §6.4.2 (ResolveFieldValue).
+ *
+ * @api
  */
 final readonly class ResolveInfo
 {

@@ -47,6 +47,8 @@ use KaririCode\GraphQL\Type\ObjectType;
  * References: GraphQL October 2021 §5.3 (fields), §5.4 (arguments),
  * §5.5.1–§5.5.2.3 (fragments on composite types, spread is possible) and
  * §5.7 (directives).
+ *
+ * @api
  */
 final readonly class SelectionValidator
 {

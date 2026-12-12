@@ -25,6 +25,8 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *     throw ConfigurationException::invalidSetting('ExecutionLimits', 'maxDepth must be at least 1');
  *
  * References: ADR-004; ADR-007.
+ *
+ * @api
  */
 final class ConfigurationException extends ConfigurationBase implements GraphQLException
 {

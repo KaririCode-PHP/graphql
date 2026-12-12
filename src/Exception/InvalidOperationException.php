@@ -29,6 +29,8 @@ use KaririCode\Exception\ValidationException;
  *
  * References: GraphQL October 2021 §2.1.9 (names) and §2.4 (selection
  * sets); ADR-001; ADR-004.
+ *
+ * @api
  */
 final class InvalidOperationException extends ValidationException implements GraphQLException
 {

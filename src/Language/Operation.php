@@ -38,6 +38,8 @@ use KaririCode\GraphQL\Exception\InvalidOperationException;
  *
  * References: GraphQL October 2021 §2.3 (operations) and §6.1
  * (executing requests).
+ *
+ * @api
  */
 final readonly class Operation
 {

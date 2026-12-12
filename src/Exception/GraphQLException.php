@@ -32,6 +32,8 @@ use Throwable;
  *     }
  *
  * References: ADR-004.
+ *
+ * @api
  */
 interface GraphQLException extends Throwable
 {

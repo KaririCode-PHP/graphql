@@ -44,6 +44,8 @@ use KaririCode\GraphQL\Validation\Duplicates;
  *
  * References: GraphQL October 2021 §3.6.2, §3.7.2, §3.8.1, §3.9.1 and
  * §3.10.1 (type validation).
+ *
+ * @api
  */
 final readonly class SchemaValidator
 {

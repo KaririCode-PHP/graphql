@@ -35,6 +35,8 @@ use KaririCode\GraphQL\Contract\Resolver;
  *
  * References: GraphQL October 2021 §3.6 (objects) and §6.4.2 (value
  * resolution).
+ *
+ * @api
  */
 final readonly class FieldDefinition
 {

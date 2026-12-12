@@ -24,5 +24,7 @@ namespace KaririCode\GraphQL\Contract;
  *     new Argument('filter', new InputObjectType('UserFilter', [new Argument('name', 'String')]));
  *
  * References: GraphQL October 2021 §3.4.2 (input and output types).
+ *
+ * @api
  */
 interface InputType extends Type {}

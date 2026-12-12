@@ -39,6 +39,8 @@ use KaririCode\GraphQL\Type\Notation;
  *     $variables->usages($operation->variables);
  *
  * References: GraphQL October 2021 §5.8.1–§5.8.5 (variables).
+ *
+ * @api
  */
 final readonly class VariableValidator
 {

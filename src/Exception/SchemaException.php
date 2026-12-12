@@ -30,6 +30,8 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10
  * (type validation); ADR-004.
+ *
+ * @api
  */
 final class SchemaException extends ConfigurationBase implements GraphQLException
 {

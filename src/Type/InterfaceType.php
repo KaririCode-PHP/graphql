@@ -30,6 +30,8 @@ use KaririCode\GraphQL\Definition\FieldDefinition;
  *     $node = new InterfaceType('Node', [new FieldDefinition('id', new NonNullType('ID'))]);
  *
  * References: GraphQL October 2021 §3.7 (interfaces).
+ *
+ * @api
  */
 final readonly class InterfaceType implements AbstractType
 {

@@ -26,6 +26,8 @@ namespace KaririCode\GraphQL\Definition;
  *
  * References: GraphQL October 2021 §6.4.1 (CoerceArgumentValues) and
  * §6.1.2 (CoerceVariableValues).
+ *
+ * @api
  */
 enum Undefined
 {

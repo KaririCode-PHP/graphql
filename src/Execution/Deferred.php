@@ -29,6 +29,8 @@ use Closure;
  *     static fn (array $post, array $args, Loaders $loaders): Deferred => $loaders->users->load($post['authorId']);
  *
  * References: ADR-006.
+ *
+ * @api
  */
 final readonly class Deferred
 {

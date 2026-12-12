@@ -38,6 +38,8 @@ use KaririCode\GraphQL\Type\ObjectType;
  *     (new MergeChecker($schema, $context))->check($queryType, $selections);
  *
  * References: GraphQL October 2021 §5.3.2 (field selection merging).
+ *
+ * @api
  */
 final readonly class MergeChecker
 {

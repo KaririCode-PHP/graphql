@@ -32,6 +32,8 @@ use KaririCode\GraphQL\Exception\InvalidOperationException;
  *
  * References: GraphQL October 2021 §2.5 (fields), §2.6 (arguments), §2.7
  * (aliases) and §2.9 (input values).
+ *
+ * @api
  */
 final readonly class Field implements Selection
 {
