@@ -29,9 +29,8 @@ parses text: a parser builds the operation as values.
 - [Deferred values and DataLoader](#deferred-values-and-dataloader)
 - [Errors in responses](#errors-in-responses)
 - [Router integration](#router-integration)
-- [Not in 4.0](#not-in-40)
-- [Architecture](#architecture)
 - [Limits](#limits)
+- [Architecture](#architecture)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -212,14 +211,6 @@ The executor runs Deferred values after every field of the level has
 been resolved, so the authors of all posts load in one call. Results
 are cached per loader: create the loaders per request, in the context.
 
-## Limits
-
-- Subscriptions are rejected and there is no introspection: tools that rely on it (GraphiQL, code generators) need a schema file from the application ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
-- The validator checks the subset of the specification that execution relies on: two merged fields with different sub-selection shapes run with the first one's arguments, where the specification would reject some of those operations ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
-- Depth (default 15) and field selections (default 1000) are bounded; there is no cost analysis beyond them ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
-- Deferred values batch I/O but run it synchronously, not in parallel, and only resolvers written for `load()` batch ([ADR-006](docs/adr/ADR-006-deferred-values-and-batching.md)).
-- A mutation is claimed only from POST ([ADR-002](docs/adr/ADR-002-router-integration.md)).
-
 ## Errors in responses
 
 | Code (`extensions.code`) | When |
@@ -255,13 +246,14 @@ $normalized = (new GraphQLNormalizer())->normalize($request); // GRAPHQL_QUERY /
 
 A mutation is claimed only from POST.
 
-## Not in 4.0
+## Limits
 
-Subscriptions are rejected (the router method exists), introspection
-(`__schema`, `__type`) is not offered, named fragments arrive expanded
-by the parser, custom directives other than `@skip` and `@include` are
-rejected, interfaces cannot implement interfaces, and field merging is
-checked for names and arguments only (ADR-007).
+- Subscriptions are rejected (the router method exists) and there is no introspection (`__schema`, `__type`): tools that rely on it (GraphiQL, code generators) need a schema file from the application ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- Named fragments arrive expanded by the parser, directives other than `@skip` and `@include` are rejected, and an interface cannot implement another interface ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- The validator checks the subset of the specification that execution relies on, and field merging for names and arguments only: two merged fields with different sub-selection shapes run with the first one's arguments, where the specification would reject some of those operations ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- Depth (default 15) and field selections (default 1000) are bounded; there is no cost analysis beyond them ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- Deferred values batch I/O but run it synchronously, not in parallel, and only resolvers written for `load()` batch ([ADR-006](docs/adr/ADR-006-deferred-values-and-batching.md)).
+- A mutation is claimed only from POST ([ADR-002](docs/adr/ADR-002-router-integration.md)).
 
 ## Architecture
 
@@ -296,13 +288,10 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | V4.3.3 |
+| KaririCode Specification | 4.6.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | GQL 2600–2699 |
-
-The quality gates and their latest results:
-[QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
 
 ## Compatibility
 
@@ -310,15 +299,16 @@ The 69 public types tagged `@api` are covered: within 4.x, a release does not re
 
 ## Development
 
-The gates of KaririCode Specification V4.3.3 §29.1 run through
-KaririCode Devkit (`composer check`, `composer security`); the measured
-results are in
-[docs/quality/QD-V433-COMPLIANCE.md](docs/quality/QD-V433-COMPLIANCE.md),
+The gates of KaririCode Specification 4.6.0 §29.1 run through
+KaririCode Devkit (`composer check`, `composer security`; CI also runs
+`kcode spec:check`, `kcode perf:audit` and `kcode docs:examples:run`); the
+measured results are in
+[docs/quality/QD-V460-COMPLIANCE.md](docs/quality/QD-V460-COMPLIANCE.md),
 and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run them.
 
 ```bash
 composer install     # the runtime dependencies, from composer.lock
-kcode init           # KaririCode Devkit 1.3.1: the toolchain pinned in devkit.php, into .kcode/
+kcode init           # KaririCode Devkit 1.8.0: the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
@@ -328,6 +318,7 @@ composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 
 - [SPEC-001: KaririCode\GraphQL 4.0](docs/spec/SPEC-001-graphql-architecture.md)
 - [Architecture decision records](docs/adr) (8)
+- [QD-V460-COMPLIANCE: kariricode/graphql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/graphql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
 - [KaririCode\GraphQL — Documentation](docs/README.md)
 
