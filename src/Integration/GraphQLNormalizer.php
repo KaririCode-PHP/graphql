@@ -6,7 +6,7 @@ namespace KaririCode\GraphQL\Integration;
 
 use KaririCode\GraphQL\Enum\OperationType;
 use KaririCode\GraphQL\Exception\UnsupportedRequestException;
-use KaririCode\GraphQL\Language\Operation;
+use KaririCode\GraphQL\Core\Language\Operation;
 use KaririCode\Router\Contract\RequestNormalizer;
 use KaririCode\Router\Core\NormalizedRequest;
 use Psr\Http\Message\ServerRequestInterface;

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\GraphQL\Core\Type;
+
+use KaririCode\GraphQL\Contract\InputType;
+use KaririCode\GraphQL\Contract\OutputType;
+use KaririCode\GraphQL\Contract\Type;
+use KaririCode\GraphQL\Exception\SchemaException;
+
+// ── Type: NonNullType ────────────────────────────────────────────────
+// A wrapper: the wrapped type without null.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Wraps a type (or the name of one) so null is not a valid value. A
+ * field of a non-null type that resolves to null, or fails, makes its
+ * parent null in turn, up to the nearest nullable field; an input of a
+ * non-null type must be present and not null.
+ *
+ * Preconditions: the wrapped type is not itself non-null
+ * (SchemaException otherwise).
+ *
+ * Thread-safety: immutable value.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     new NonNullType('ID'); // ID!
+ *
+ * References: GraphQL October 2021 §3.11 (non-null) and §6.4.4 (handling
+ * field errors).
+ *
+ * @api
+ */
+final readonly class NonNullType implements InputType, OutputType
+{
+    public function __construct(
+        public Type|string $ofType,
+    ) {
+        if ($ofType instanceof self) {
+            throw SchemaException::nestedNonNull();
+        }
+    }
+}

@@ -72,13 +72,13 @@ final class ArfaConformanceTest extends TestCase
 
     /** Values: the type system, its definitions, the operation model, response errors and execution results. */
     private const array VALUE_TYPES = [
-        'Definition/Argument.php', 'Definition/EnumValue.php', 'Definition/FieldDefinition.php',
-        'Error/GraphQLError.php',
-        'Execution/Deferred.php', 'Execution/ExecutionLimits.php', 'Execution/ExecutionResult.php', 'Execution/Position.php', 'Execution/ResolveInfo.php', 'Execution/Scope.php', 'Execution/VariableValues.php',
-        'Language/Directive.php', 'Language/EnumLiteral.php', 'Language/Field.php', 'Language/InlineFragment.php', 'Language/Location.php', 'Language/Operation.php', 'Language/Variable.php', 'Language/VariableDefinition.php',
-        'Schema/Schema.php',
-        'Type/EnumType.php', 'Type/InputObjectType.php', 'Type/InterfaceType.php', 'Type/ListType.php', 'Type/NonNullType.php', 'Type/ObjectType.php', 'Type/ScalarType.php', 'Type/UnionType.php',
-        'Validation/VariableUsage.php',
+        'Core/Definition/Argument.php', 'Core/Definition/EnumValue.php', 'Core/Definition/FieldDefinition.php',
+        'Core/Error/GraphQLError.php',
+        'Core/Execution/Deferred.php', 'Core/Execution/ExecutionLimits.php', 'Core/Execution/ExecutionResult.php', 'Core/Execution/Position.php', 'Core/Execution/ResolveInfo.php', 'Core/Execution/Scope.php', 'Core/Execution/VariableValues.php',
+        'Core/Language/Directive.php', 'Core/Language/EnumLiteral.php', 'Core/Language/Field.php', 'Core/Language/InlineFragment.php', 'Core/Language/Location.php', 'Core/Language/Operation.php', 'Core/Language/Variable.php', 'Core/Language/VariableDefinition.php',
+        'Core/Schema/Schema.php',
+        'Core/Type/EnumType.php', 'Core/Type/InputObjectType.php', 'Core/Type/InterfaceType.php', 'Core/Type/ListType.php', 'Core/Type/NonNullType.php', 'Core/Type/ObjectType.php', 'Core/Type/ScalarType.php', 'Core/Type/UnionType.php',
+        'Core/Validation/VariableUsage.php',
     ];
 
     // ── Files ────────────────────────────────────────────────────────────
@@ -426,7 +426,7 @@ final class ArfaConformanceTest extends TestCase
         // Spec V4.3.3 §31: PHP, the integrator packages and PSR interfaces;
         // kariricode/router only for the normalizer (ADR-002).
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/exception' => '^2.1', 'kariricode/router' => '^4.1', 'psr/http-message' => '^2.0'],
+            ['php' => '^8.4', 'kariricode/exception' => '^2.1', 'kariricode/router' => '^5.0', 'psr/http-message' => '^2.0'],
             self::at($composer, 'require'),
         );
         self::assertNull(self::at($composer, 'require-dev'), 'the toolchain comes from devkit.php (ADR-003)');

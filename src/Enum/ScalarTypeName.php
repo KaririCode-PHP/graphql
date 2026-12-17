@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Enum;
 
-use KaririCode\GraphQL\Type\Scalars;
-use KaririCode\GraphQL\Type\ScalarType;
+use KaririCode\GraphQL\Core\Type\Scalars;
+use KaririCode\GraphQL\Core\Type\ScalarType;
 
 // ── Enum: ScalarTypeName ─────────────────────────────────────────────
 // The five built-in scalars.
