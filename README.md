@@ -86,12 +86,12 @@ composer require kariricode/graphql
 ## Usage
 
 ```php
-use KaririCode\GraphQL\Definition\{Argument, FieldDefinition};
+use KaririCode\GraphQL\Core\Definition\{Argument, FieldDefinition};
+use KaririCode\GraphQL\Core\Execution\Executor;
 use KaririCode\GraphQL\Enum\OperationType;
-use KaririCode\GraphQL\Execution\Executor;
-use KaririCode\GraphQL\Language\{Field, Operation, Variable, VariableDefinition};
-use KaririCode\GraphQL\Schema\Schema;
-use KaririCode\GraphQL\Type\{ListType, NonNullType, ObjectType};
+use KaririCode\GraphQL\Core\Language\{Field, Operation, Variable, VariableDefinition};
+use KaririCode\GraphQL\Core\Schema\Schema;
+use KaririCode\GraphQL\Core\Type\{ListType, NonNullType, ObjectType};
 
 $users = [1 => ['id' => 1, 'name' => 'Ana', 'friends' => [2]], 2 => ['id' => 2, 'name' => 'Bia', 'friends' => [1]]];
 
@@ -129,11 +129,11 @@ fragment's type condition. A `Location` on a field gives errors their
 `locations`.
 
 ```php
-use KaririCode\GraphQL\Language\Directive;
-use KaririCode\GraphQL\Language\EnumLiteral;
-use KaririCode\GraphQL\Language\Field;
-use KaririCode\GraphQL\Language\InlineFragment;
-use KaririCode\GraphQL\Language\Variable;
+use KaririCode\GraphQL\Core\Language\Directive;
+use KaririCode\GraphQL\Core\Language\EnumLiteral;
+use KaririCode\GraphQL\Core\Language\Field;
+use KaririCode\GraphQL\Core\Language\InlineFragment;
+use KaririCode\GraphQL\Core\Language\Variable;
 
 // { search { __typename ... on Post { title } } }
 new Field('search', selectionSet: [new Field('__typename'), new InlineFragment([new Field('title')], typeCondition: 'Post')]);
@@ -146,16 +146,16 @@ new Field('users', ['filter' => ['role' => new EnumLiteral('ADMIN'), 'first' => 
 
 ```php
 // illustrative — the Role enum and the resolvers are your application's
-use KaririCode\GraphQL\Definition\Argument;
-use KaririCode\GraphQL\Type\EnumType;
-use KaririCode\GraphQL\Definition\FieldDefinition;
-use KaririCode\GraphQL\Type\InputObjectType;
-use KaririCode\GraphQL\Type\InterfaceType;
-use KaririCode\GraphQL\Type\NonNullType;
-use KaririCode\GraphQL\Type\ObjectType;
-use KaririCode\GraphQL\Type\ScalarType;
-use KaririCode\GraphQL\Schema\Schema;
-use KaririCode\GraphQL\Type\UnionType;
+use KaririCode\GraphQL\Core\Definition\Argument;
+use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+use KaririCode\GraphQL\Core\Schema\Schema;
+use KaririCode\GraphQL\Core\Type\EnumType;
+use KaririCode\GraphQL\Core\Type\InputObjectType;
+use KaririCode\GraphQL\Core\Type\InterfaceType;
+use KaririCode\GraphQL\Core\Type\NonNullType;
+use KaririCode\GraphQL\Core\Type\ObjectType;
+use KaririCode\GraphQL\Core\Type\ScalarType;
+use KaririCode\GraphQL\Core\Type\UnionType;
 
 $node = new InterfaceType('Node', [new FieldDefinition('id', new NonNullType('ID'))]);
 $role = EnumType::fromEnum('Role', Role::class);            // or new EnumType('Role', ['ADMIN', 'GUEST'])
@@ -181,8 +181,8 @@ the object type of a value through `resolveType`, the possible types'
 
 ```php
 // illustrative — $schema is the schema of the previous example
-use KaririCode\GraphQL\Execution\ExecutionLimits;
-use KaririCode\GraphQL\Execution\Executor;
+use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
+use KaririCode\GraphQL\Core\Execution\Executor;
 
 $executor = new Executor(
     $schema,
@@ -200,8 +200,8 @@ after another.
 ## Deferred values and DataLoader
 
 ```php
-use KaririCode\GraphQL\DataLoader\DataLoader;
-use KaririCode\GraphQL\Definition\FieldDefinition;
+use KaririCode\GraphQL\Core\DataLoader\DataLoader;
+use KaririCode\GraphQL\Core\Definition\FieldDefinition;
 
 $users = new DataLoader(static fn (array $ids): array => $repository->findByIds($ids)); // [id => user]
 $author = new FieldDefinition('author', 'User', resolver: static fn (array $post): Deferred => $users->load($post['authorId']));
@@ -234,8 +234,8 @@ final class PostNotFound extends DomainException implements ClientSafe
 
 ```php
 // illustrative — needs kariricode/router and your handler
-use KaririCode\GraphQL\Integration\GraphQLNormalizer;
 use KaririCode\GraphQL\Enum\OperationType;
+use KaririCode\GraphQL\Integration\GraphQLNormalizer;
 
 $routes->route([OperationType::Query->routerMethod(), OperationType::Mutation->routerMethod()], '/graphql', $handler);
 
@@ -295,7 +295,7 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 
 ## Compatibility
 
-The 69 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). The 6 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 69 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). The 6 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

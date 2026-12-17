@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace KaririCode\GraphQL\Tests\Support;
 
 use ArrayObject;
-use KaririCode\GraphQL\DataLoader\DataLoader;
-use KaririCode\GraphQL\Definition\Argument;
-use KaririCode\GraphQL\Definition\FieldDefinition;
-use KaririCode\GraphQL\Execution\Deferred;
-use KaririCode\GraphQL\Schema\Schema;
-use KaririCode\GraphQL\Type\EnumType;
-use KaririCode\GraphQL\Type\InputObjectType;
-use KaririCode\GraphQL\Type\InterfaceType;
-use KaririCode\GraphQL\Type\ListType;
-use KaririCode\GraphQL\Type\NonNullType;
-use KaririCode\GraphQL\Type\ObjectType;
-use KaririCode\GraphQL\Type\UnionType;
+use KaririCode\GraphQL\Core\DataLoader\DataLoader;
+use KaririCode\GraphQL\Core\Definition\Argument;
+use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+use KaririCode\GraphQL\Core\Execution\Deferred;
+use KaririCode\GraphQL\Core\Schema\Schema;
+use KaririCode\GraphQL\Core\Type\EnumType;
+use KaririCode\GraphQL\Core\Type\InputObjectType;
+use KaririCode\GraphQL\Core\Type\InterfaceType;
+use KaririCode\GraphQL\Core\Type\ListType;
+use KaririCode\GraphQL\Core\Type\NonNullType;
+use KaririCode\GraphQL\Core\Type\ObjectType;
+use KaririCode\GraphQL\Core\Type\UnionType;
 use RuntimeException;
 
 // ── Support: Blog ────────────────────────────────────────────────────

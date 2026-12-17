@@ -18,19 +18,20 @@ package (ADR-001).
 ```
 src/
 ├── Contract/      Type, NamedType, InputType, OutputType, LeafType, CompositeType, AbstractType, Resolver, ClientSafe
-├── DataLoader/    DataLoader
-├── Definition/    FieldDefinition, Argument, EnumValue, Undefined
+├── Core/
+│   ├── DataLoader/ DataLoader
+│   ├── Definition/ FieldDefinition, Argument, EnumValue, Undefined
+│   ├── Error/     GraphQLError, ValuePrinter
+│   ├── Execution/ Executor, ExecutionLimits, ExecutionResult, ResolveInfo, Deferred; Run, FieldCollector, ValueCoercer,
+│   │              VariableValues, Pending, Queue, Position, Scope, Bubble (internal)
+│   ├── Language/  Operation, Field, InlineFragment, Directive, Variable, EnumLiteral, VariableDefinition, Location, Selection, Name
+│   ├── Schema/    Schema; TypeCollector, SchemaValidator, TypeComparator (internal)
+│   ├── Type/      ScalarType, EnumType, ObjectType, InterfaceType, UnionType, InputObjectType, ListType, NonNullType;
+│   │              Scalars, Members, Notation
+│   └── Validation/ OperationValidator, LimitChecker, SelectionValidator, ValueValidator, VariableValidator, MergeChecker,
 ├── Enum/          OperationType, ScalarTypeName
-├── Error/         GraphQLError, ValuePrinter
 ├── Exception/     GqlCode, the marker GraphQLException and six final exceptions
-├── Execution/     Executor, ExecutionLimits, ExecutionResult, ResolveInfo, Deferred; Run, FieldCollector, ValueCoercer,
-│                  VariableValues, Pending, Queue, Position, Scope, Bubble (internal)
-├── Integration/   GraphQLNormalizer
-├── Language/      Operation, Field, InlineFragment, Directive, Variable, EnumLiteral, VariableDefinition, Location, Selection, Name
-├── Schema/        Schema; TypeCollector, SchemaValidator, TypeComparator (internal)
-├── Type/          ScalarType, EnumType, ObjectType, InterfaceType, UnionType, InputObjectType, ListType, NonNullType;
-│                  Scalars, Members, Notation
-└── Validation/    OperationValidator, LimitChecker, SelectionValidator, ValueValidator, VariableValidator, MergeChecker,
+└── Integration/   GraphQLNormalizer
                    Duplicates, Context, VariableUsage
 ```
 
@@ -38,7 +39,7 @@ src/
 
 | Contract | Members | Implementations |
 |---|---|---|
-| Type | — | every type, named or wrapper |
+| Core\Type | — | every type, named or wrapper |
 | NamedType | `$name`, `$description` | scalars, enums, objects, interfaces, unions, input objects |
 | InputType / OutputType | — | input: scalars, enums, input objects, wrappers; output: scalars, enums, objects, interfaces, unions, wrappers |
 | LeafType | `serialize()`, `parseValue()` | ScalarType, EnumType |
@@ -112,7 +113,7 @@ null to its parent (`Bubble`), up to `data`.
 | Enum | a name string | an `EnumLiteral` |
 | Scalar | `parseValue()` | `parseValue()`; an `EnumLiteral` is rejected |
 
-Built-in scalars (`Type\Scalars`): Int is 32-bit; results accept what
+Built-in scalars (`Core\Type\Scalars`): Int is 32-bit; results accept what
 converts without loss (an integral float, an integer string, a boolean
 for Int), inputs only their own kind (an integral float for Int, an
 integer for ID).
@@ -168,17 +169,17 @@ queue is per execution; `Pending` reactions are queue jobs (ADR-006).
 | Directory | Files |
 |---|---|
 | src/Contract | 9 |
-| src/DataLoader | 1 |
-| src/Definition | 4 |
+| src/Core/DataLoader | 1 |
+| src/Core/Definition | 4 |
 | src/Enum | 2 |
-| src/Error | 2 |
+| src/Core/Error | 2 |
 | src/Exception | 8 |
-| src/Execution | 14 |
+| src/Core/Execution | 14 |
 | src/Integration | 1 |
-| src/Language | 10 |
-| src/Schema | 4 |
-| src/Type | 11 |
-| src/Validation | 9 |
+| src/Core/Language | 10 |
+| src/Core/Schema | 4 |
+| src/Core/Type | 11 |
+| src/Core/Validation | 9 |
 | tests/Unit | 21 |
 | tests/Integration | 1 |
 | tests/Conformance | 2 |

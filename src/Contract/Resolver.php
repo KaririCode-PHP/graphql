@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Contract;
 
-use KaririCode\GraphQL\Execution\ResolveInfo;
+use KaririCode\GraphQL\Core\Execution\ResolveInfo;
 
 // ── Contract: Resolver ───────────────────────────────────────────────
 // A field resolver written as a class, for injection.
