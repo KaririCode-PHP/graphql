@@ -127,7 +127,7 @@ final readonly class SelectionValidator
 
     private function arguments(string $owner, FieldDefinition $definition, Field $field): void
     {
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports a mixed assignment without it; argument literals hold any values (E-077). */
         foreach ($field->arguments as $name => $value) {
             $argument = $definition->argument($name);
 

@@ -18,7 +18,7 @@ use KaririCode\GraphQL\Core\Definition\Argument;
  * default, or is left out; a required field (non-null, no default) must
  * be present; a field the type does not define is an error.
  *
- * Preconditions: field names are distinct (SchemaException otherwise).
+ * Preconditions: field names are distinct (DuplicateMemberException otherwise).
  *
  * Thread-safety: immutable value.
  *
@@ -46,7 +46,7 @@ final readonly class InputObjectType implements NamedType, InputType
         public array $fields,
         public string $description = '',
     ) {
-        $this->index = Members::index($fields, "input {$name}");
+        $this->index = Members::index($fields, $name);
     }
 
     public function field(string $name): ?Argument

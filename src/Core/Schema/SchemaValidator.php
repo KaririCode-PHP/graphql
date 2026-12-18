@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\GraphQL\Core\Schema;
 
 use KaririCode\GraphQL\Contract\InputType;
+use KaririCode\GraphQL\Contract\NamedType;
 use KaririCode\GraphQL\Contract\OutputType;
 use KaririCode\GraphQL\Contract\Type;
 use KaririCode\GraphQL\Core\Definition\Argument;
 use KaririCode\GraphQL\Core\Definition\FieldDefinition;
-use KaririCode\GraphQL\Exception\SchemaException;
 use KaririCode\GraphQL\Core\Language\Name;
 use KaririCode\GraphQL\Core\Type\EnumType;
 use KaririCode\GraphQL\Core\Type\InputObjectType;
@@ -18,6 +18,16 @@ use KaririCode\GraphQL\Core\Type\Notation;
 use KaririCode\GraphQL\Core\Type\ObjectType;
 use KaririCode\GraphQL\Core\Type\UnionType;
 use KaririCode\GraphQL\Core\Validation\Duplicates;
+use KaririCode\GraphQL\Enum\SchemaElement;
+use KaririCode\GraphQL\Exception\DuplicateMemberException;
+use KaririCode\GraphQL\Exception\EmptyTypeException;
+use KaririCode\GraphQL\Exception\InvalidImplementationException;
+use KaririCode\GraphQL\Exception\InvalidInterfaceException;
+use KaririCode\GraphQL\Exception\InvalidTypeSystemNameException;
+use KaririCode\GraphQL\Exception\InvalidUnionMemberException;
+use KaririCode\GraphQL\Exception\NotAnInputTypeException;
+use KaririCode\GraphQL\Exception\NotAnOutputTypeException;
+use KaririCode\GraphQL\Exception\ReservedTypeSystemNameException;
 
 // ── Schema: SchemaValidator ──────────────────────────────────────────
 // The type system rules, checked once when a schema is built.
@@ -36,7 +46,7 @@ use KaririCode\GraphQL\Core\Validation\Duplicates;
  *
  * Thread-safety: immutable; runs once per schema.
  *
- * Side effects: none; throws SchemaException at the first broken rule.
+ * Side effects: none; throws a SchemaException at the first broken rule.
  *
  * Example:
  *
@@ -60,12 +70,12 @@ final readonly class SchemaValidator
     public function validate(): void
     {
         foreach ($this->schema->types() as $type) {
-            $this->name('type', $type->name);
+            $this->name(element: self::element($type), name: $type->name);
 
             if ($type instanceof ObjectType) {
                 $this->object($type);
             } elseif ($type instanceof InterfaceType) {
-                $this->fields(kind: 'interface', owner: $type->name, fields: $type->fields);
+                $this->fields(element: SchemaElement::InterfaceType, owner: $type->name, fields: $type->fields);
             } elseif ($type instanceof UnionType) {
                 $this->union($type);
             } elseif ($type instanceof EnumType) {
@@ -76,30 +86,43 @@ final readonly class SchemaValidator
         }
     }
 
-    private function name(string $kind, string $name): void
+    private function name(SchemaElement $element, string $name): void
     {
         if (!Name::isValid($name)) {
-            throw SchemaException::invalidName($kind, $name);
+            throw InvalidTypeSystemNameException::notAName(element: $element, name: $name);
         }
 
         if (str_starts_with($name, '__')) {
-            throw SchemaException::reservedName($kind, $name);
+            throw ReservedTypeSystemNameException::introspectionPrefix(element: $element, name: $name);
         }
+    }
+
+    /** The kind of a named type, as a failure names it. */
+    private static function element(NamedType $type): SchemaElement
+    {
+        return match (true) {
+            $type instanceof ObjectType => SchemaElement::ObjectType,
+            $type instanceof InterfaceType => SchemaElement::InterfaceType,
+            $type instanceof UnionType => SchemaElement::UnionType,
+            $type instanceof EnumType => SchemaElement::EnumType,
+            $type instanceof InputObjectType => SchemaElement::InputObjectType,
+            default => SchemaElement::ScalarType,
+        };
     }
 
     private function object(ObjectType $type): void
     {
-        $this->fields(kind: 'type', owner: $type->name, fields: $type->fields);
+        $this->fields(element: SchemaElement::ObjectType, owner: $type->name, fields: $type->fields);
 
         foreach (Duplicates::of($type->interfaceNames()) as $name) {
-            throw SchemaException::duplicateMember(kind: 'interface', owner: "type {$type->name}", name: $name);
+            throw DuplicateMemberException::of(element: SchemaElement::ImplementedInterface, owner: $type->name, name: $name);
         }
 
         foreach ($type->interfaceNames() as $name) {
             $interface = $this->schema->type($name);
 
             if (!$interface instanceof InterfaceType) {
-                throw SchemaException::invalidInterface($type->name, $name);
+                throw InvalidInterfaceException::notAnInterface(typeName: $type->name, interface: $name);
             }
 
             $this->implementation($type, $interface);
@@ -107,18 +130,18 @@ final readonly class SchemaValidator
     }
 
     /** @param list<FieldDefinition> $fields */
-    private function fields(string $kind, string $owner, array $fields): void
+    private function fields(SchemaElement $element, string $owner, array $fields): void
     {
         if ($fields === []) {
-            throw SchemaException::emptyType($kind, $owner);
+            throw EmptyTypeException::of(element: $element, typeName: $owner);
         }
 
         foreach ($fields as $field) {
-            $this->name('field', $field->name);
+            $this->name(element: SchemaElement::Field, name: $field->name);
             $named = $this->schema->named($field->type);
 
             if (!$named instanceof OutputType) {
-                throw SchemaException::notAnOutputType("field {$owner}.{$field->name}", $named->name);
+                throw NotAnOutputTypeException::at(coordinate: "{$owner}.{$field->name}", typeName: $named->name);
             }
 
             $this->arguments("{$owner}.{$field->name}", $field->arguments);
@@ -129,40 +152,40 @@ final readonly class SchemaValidator
     private function arguments(string $field, array $arguments): void
     {
         foreach ($arguments as $argument) {
-            $this->name('argument', $argument->name);
+            $this->name(element: SchemaElement::Argument, name: $argument->name);
         }
 
         foreach (Duplicates::of(array_map(static fn(Argument $argument): string => $argument->name, $arguments)) as $name) {
-            throw SchemaException::duplicateMember(kind: 'argument', owner: "field {$field}", name: $name);
+            throw DuplicateMemberException::of(element: SchemaElement::Argument, owner: $field, name: $name);
         }
 
         foreach ($arguments as $argument) {
-            $this->inputType("argument {$field}({$argument->name}:)", $argument->type);
+            $this->inputType("{$field}({$argument->name}:)", $argument->type);
         }
     }
 
-    private function inputType(string $where, Type|string $type): void
+    private function inputType(string $coordinate, Type|string $type): void
     {
         $named = $this->schema->named($type);
 
         if (!$named instanceof InputType) {
-            throw SchemaException::notAnInputType($where, $named->name);
+            throw NotAnInputTypeException::at(coordinate: $coordinate, typeName: $named->name);
         }
     }
 
     private function union(UnionType $type): void
     {
         if ($type->types === []) {
-            throw SchemaException::emptyType('union', $type->name);
+            throw EmptyTypeException::of(element: SchemaElement::UnionType, typeName: $type->name);
         }
 
         foreach (Duplicates::of($type->memberNames()) as $member) {
-            throw SchemaException::duplicateMember(kind: 'member', owner: "union {$type->name}", name: $member);
+            throw DuplicateMemberException::of(element: SchemaElement::UnionMember, owner: $type->name, name: $member);
         }
 
         foreach ($type->memberNames() as $member) {
             if (!$this->schema->type($member) instanceof ObjectType) {
-                throw SchemaException::invalidUnionMember($type->name, $member);
+                throw InvalidUnionMemberException::notAnObject(union: $type->name, member: $member);
             }
         }
     }
@@ -170,15 +193,15 @@ final readonly class SchemaValidator
     private function enum(EnumType $type): void
     {
         if ($type->values === []) {
-            throw SchemaException::emptyType('enum', $type->name);
+            throw EmptyTypeException::of(element: SchemaElement::EnumType, typeName: $type->name);
         }
 
         foreach (array_keys($type->values) as $key) {
             $name = (string) $key;
-            $this->name('enum value', $name);
+            $this->name(element: SchemaElement::EnumValue, name: $name);
 
             if (in_array(needle: $name, haystack: ['true', 'false', 'null'], strict: true)) {
-                throw SchemaException::reservedName('enum value', $name);
+                throw ReservedTypeSystemNameException::literalEnumValue($name);
             }
         }
     }
@@ -186,22 +209,23 @@ final readonly class SchemaValidator
     private function input(InputObjectType $type): void
     {
         if ($type->fields === []) {
-            throw SchemaException::emptyType('input', $type->name);
+            throw EmptyTypeException::of(element: SchemaElement::InputObjectType, typeName: $type->name);
         }
 
         foreach ($type->fields as $field) {
-            $this->name('input field', $field->name);
-            $this->inputType("input field {$type->name}.{$field->name}", $field->type);
+            $this->name(element: SchemaElement::InputField, name: $field->name);
+            $this->inputType("{$type->name}.{$field->name}", $field->type);
         }
     }
 
     private function implementation(ObjectType $object, InterfaceType $interface): void
     {
         foreach ($interface->fields as $expected) {
-            $actual = $object->field($expected->name) ?? throw SchemaException::invalidImplementation(type: $object->name, interface: $interface->name, reason: "field {$expected->name} is missing");
+            $coordinate = "{$object->name}.{$expected->name}";
+            $actual = $object->field($expected->name) ?? throw InvalidImplementationException::fieldMissing(coordinate: $coordinate, interface: $interface->name);
 
             if (!$this->types->isSubType($actual->type, $expected->type)) {
-                throw SchemaException::invalidImplementation(type: $object->name, interface: $interface->name, reason: "field {$expected->name} returns " . Notation::of($actual->type) . ', not ' . Notation::of($expected->type) . ' or a subtype of it');
+                throw InvalidImplementationException::fieldTypeMismatch(coordinate: $coordinate, interface: $interface->name, actual: Notation::of($actual->type), expected: Notation::of($expected->type));
             }
 
             $this->implementationArguments(object: $object->name, interface: $interface->name, expected: $expected, actual: $actual);
@@ -211,16 +235,17 @@ final readonly class SchemaValidator
     private function implementationArguments(string $object, string $interface, FieldDefinition $expected, FieldDefinition $actual): void
     {
         foreach ($expected->arguments as $argument) {
-            $match = $actual->argument($argument->name);
+            $coordinate = "{$object}.{$expected->name}({$argument->name}:)";
+            $match = $actual->argument($argument->name) ?? throw InvalidImplementationException::argumentMissing(coordinate: $coordinate, interface: $interface);
 
-            if ($match === null || !$this->types->isEqual($match->type, $argument->type)) {
-                throw SchemaException::invalidImplementation(type: $object, interface: $interface, reason: "field {$expected->name} must take argument {$argument->name}: " . Notation::of($argument->type));
+            if (!$this->types->isEqual($match->type, $argument->type)) {
+                throw InvalidImplementationException::argumentTypeMismatch(coordinate: $coordinate, interface: $interface, actual: Notation::of($match->type), expected: Notation::of($argument->type));
             }
         }
 
         foreach ($actual->arguments as $argument) {
             if ($argument->isRequired() && $expected->argument($argument->name) === null) {
-                throw SchemaException::invalidImplementation(type: $object, interface: $interface, reason: "field {$expected->name} adds the required argument {$argument->name}");
+                throw InvalidImplementationException::requiredArgumentAdded(coordinate: "{$object}.{$expected->name}({$argument->name}:)", interface: $interface);
             }
         }
     }

@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Execution;
 
-use KaririCode\GraphQL\Contract\ClientSafe;
 use KaririCode\GraphQL\Contract\LeafType;
 use KaririCode\GraphQL\Contract\Type;
 use KaririCode\GraphQL\Core\Definition\Argument;
 use KaririCode\GraphQL\Core\Definition\Undefined;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
-use KaririCode\GraphQL\Core\Error\ValuePrinter;
-use KaririCode\GraphQL\Exception\CoercionException;
 use KaririCode\GraphQL\Core\Language\EnumLiteral;
 use KaririCode\GraphQL\Core\Language\Variable;
 use KaririCode\GraphQL\Core\Language\VariableDefinition;
@@ -21,6 +18,7 @@ use KaririCode\GraphQL\Core\Type\InputObjectType;
 use KaririCode\GraphQL\Core\Type\ListType;
 use KaririCode\GraphQL\Core\Type\NonNullType;
 use KaririCode\GraphQL\Core\Type\Notation;
+use KaririCode\GraphQL\Exception\InvalidInputValueException;
 use Throwable;
 
 // ── Execution: ValueCoercer ──────────────────────────────────────────
@@ -35,7 +33,10 @@ use Throwable;
  * literals of a field, replacing each Variable by its coerced value: an
  * argument left out takes its default or stays absent; a required one
  * missing, or null where null is not allowed, fails the field. Unknown
- * input object fields fail; leaf values go through parseValue().
+ * input object fields fail; leaf values go through parseValue(). Each
+ * refusal is an InvalidInputValueException built where the rule breaks; a
+ * variable or argument wraps the refusal of its value as the previous
+ * exception, and the client message reads as graphql-js words it.
  *
  * Preconditions: the operation passed validation, so every type named is
  * a known input type.
@@ -70,9 +71,9 @@ final readonly class ValueCoercer
 
         foreach ($definitions as $definition) {
             try {
-                /** @var mixed $value */
+                /** @var mixed $value Psalm reports a mixed assignment without it; a coerced variable has any value (E-077). */
                 $value = $this->variable($definition, $inputs);
-            } catch (CoercionException $error) {
+            } catch (InvalidInputValueException $error) {
                 $errors[] = GraphQLError::badInput($error->clientMessage());
 
                 continue;
@@ -98,7 +99,7 @@ final readonly class ValueCoercer
         $coerced = [];
 
         foreach ($definitions as $argument) {
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced argument has any value (E-077). */
             $value = array_key_exists($argument->name, $nodes) ? $this->argument(argument: $argument, node: $nodes[$argument->name], variables: $variables) : Undefined::Value;
 
             if ($value !== Undefined::Value) {
@@ -106,7 +107,7 @@ final readonly class ValueCoercer
             } elseif ($argument->hasDefault()) {
                 $coerced += [$argument->name => $argument->defaultValue];
             } elseif ($argument->type instanceof NonNullType) {
-                throw CoercionException::invalidInput("Argument \"{$argument->name}\" of required type \"" . Notation::of($argument->type) . '" was not provided.');
+                throw InvalidInputValueException::argumentNotProvided(argument: $argument->name, type: Notation::of($argument->type));
             }
         }
 
@@ -129,19 +130,19 @@ final readonly class ValueCoercer
         $type = $this->schema->resolve($type);
 
         if ($type instanceof NonNullType) {
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced literal has any value (E-077). */
             $value = $this->literal(node: $node, type: $type->ofType, variables: $variables);
 
-            return $value === null ? throw self::invalid($node, 'Expected non-nullable type "' . Notation::of($type) . '" not to be null.') : $value;
+            return $value === null ? throw InvalidInputValueException::nullForNonNull(value: $node, path: '', type: Notation::of($type)) : $value;
         }
 
         return match (true) {
             $node === null => null,
             $type instanceof ListType => $this->literalList(node: $node, itemType: $type->ofType, variables: $variables),
             $type instanceof InputObjectType => $this->literalObject(node: $node, type: $type, variables: $variables),
-            $type instanceof EnumType => $node instanceof EnumLiteral ? self::leaf(type: $type, value: $node->name, node: $node) : throw self::invalid($node, "Enum \"{$type->name}\" cannot represent non-enum value."),
-            $type instanceof LeafType => $node instanceof EnumLiteral ? throw self::invalid($node, "Expected type \"{$type->name}\".") : self::leaf(type: $type, value: $node, node: $node),
-            default => throw self::invalid($node, 'Expected an input type, found ' . Notation::of($type) . '.'),
+            $type instanceof EnumType => $node instanceof EnumLiteral ? self::leaf(type: $type, value: $node->name, node: $node) : throw InvalidInputValueException::notAnEnumLiteral(value: $node, type: $type->name),
+            $type instanceof LeafType => $node instanceof EnumLiteral ? throw InvalidInputValueException::unexpectedEnumLiteral(value: $node, type: Notation::of($type)) : self::leaf(type: $type, value: $node, node: $node),
+            default => throw InvalidInputValueException::notAnInputType(value: $node, path: '', type: Notation::of($type)),
         };
     }
 
@@ -149,7 +150,6 @@ final readonly class ValueCoercer
     private function variable(VariableDefinition $definition, array $inputs): mixed
     {
         $type = $this->schema->resolve($definition->type);
-        $name = '$' . $definition->name;
 
         if (!array_key_exists($definition->name, $inputs)) {
             if ($definition->hasDefault()) {
@@ -157,14 +157,14 @@ final readonly class ValueCoercer
             }
 
             return $type instanceof NonNullType
-                ? throw CoercionException::invalidInput("Variable \"{$name}\" of required type \"" . Notation::of($type) . '" was not provided.')
+                ? throw InvalidInputValueException::variableNotProvided(variable: $definition->name, type: Notation::of($type))
                 : Undefined::Value;
         }
 
         try {
             return $this->input(value: $inputs[$definition->name], type: $type, path: $definition->name);
-        } catch (CoercionException $error) {
-            throw CoercionException::invalidInput("Variable \"{$name}\" got invalid value " . $error->clientMessage());
+        } catch (InvalidInputValueException $error) {
+            throw InvalidInputValueException::variableInvalid(variable: $definition->name, previous: $error);
         }
     }
 
@@ -172,7 +172,7 @@ final readonly class ValueCoercer
     {
         if ($type instanceof NonNullType) {
             return $value === null
-                ? throw self::invalidAt(value: $value, path: $path, reason: 'Expected non-nullable type "' . Notation::of($type) . '" not to be null.')
+                ? throw InvalidInputValueException::nullForNonNull(value: $value, path: $path, type: Notation::of($type))
                 : $this->input(value: $value, type: $this->schema->resolve($type->ofType), path: $path);
         }
 
@@ -181,7 +181,7 @@ final readonly class ValueCoercer
             $type instanceof ListType => $this->inputList(value: $value, itemType: $this->schema->resolve($type->ofType), path: $path),
             $type instanceof InputObjectType => $this->inputObject(value: $value, type: $type, path: $path),
             $type instanceof LeafType => self::leafAt(type: $type, value: $value, path: $path),
-            default => throw self::invalidAt(value: $value, path: $path, reason: 'Expected an input type, found ' . Notation::of($type) . '.'),
+            default => throw InvalidInputValueException::notAnInputType(value: $value, path: $path, type: Notation::of($type)),
         };
     }
 
@@ -194,7 +194,7 @@ final readonly class ValueCoercer
 
         $items = [];
 
-        /** @var mixed $item */
+        /** @var mixed $item Psalm reports a mixed assignment without it; a list in a variable holds any JSON values (E-077). */
         foreach ($value as $index => $item) {
             array_push($items, $this->input(value: $item, type: $itemType, path: "{$path}[{$index}]"));
         }
@@ -206,16 +206,16 @@ final readonly class ValueCoercer
     private function inputObject(mixed $value, InputObjectType $type, string $path): array
     {
         if (!is_array($value)) {
-            throw self::invalidAt(value: $value, path: $path, reason: "Expected type \"{$type->name}\" to be an object.");
+            throw InvalidInputValueException::notAnObject(value: $value, path: $path, type: $type->name);
         }
 
         if ($value !== [] && array_is_list($value)) {
-            throw self::invalidAt(value: $value, path: $path, reason: "Expected type \"{$type->name}\" to be an object.");
+            throw InvalidInputValueException::notAnObject(value: $value, path: $path, type: $type->name);
         }
 
         foreach (array_keys($value) as $key) {
             if ($type->field((string) $key) === null) {
-                throw self::invalidAt(value: $value, path: $path, reason: "Field \"{$key}\" is not defined by type \"{$type->name}\".");
+                throw InvalidInputValueException::undefinedField(value: $value, path: $path, field: (string) $key, type: $type->name);
             }
         }
 
@@ -227,7 +227,7 @@ final readonly class ValueCoercer
             } elseif ($field->hasDefault()) {
                 $coerced += [$field->name => $field->defaultValue];
             } elseif ($field->type instanceof NonNullType) {
-                throw self::invalidAt(value: $value, path: $path, reason: "Field \"{$field->name}\" of required type \"" . Notation::of($field->type) . '" was not provided.');
+                throw InvalidInputValueException::fieldNotProvided(value: $value, path: $path, field: $field->name, type: Notation::of($field->type));
             }
         }
 
@@ -238,14 +238,14 @@ final readonly class ValueCoercer
     private function argument(Argument $argument, mixed $node, array $variables): mixed
     {
         try {
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced literal has any value (E-077). */
             $value = $this->literal(node: $node, type: $argument->type, variables: $variables);
-        } catch (CoercionException $error) {
-            throw CoercionException::invalidInput("Argument \"{$argument->name}\" has invalid value " . $error->clientMessage());
+        } catch (InvalidInputValueException $error) {
+            throw InvalidInputValueException::argumentInvalid(argument: $argument->name, previous: $error);
         }
 
         if ($value === null && $argument->type instanceof NonNullType) {
-            throw CoercionException::invalidInput("Argument \"{$argument->name}\" of non-null type \"" . Notation::of($argument->type) . '" must not be null.');
+            throw InvalidInputValueException::argumentNull(argument: $argument->name, type: Notation::of($argument->type));
         }
 
         return $value;
@@ -261,9 +261,9 @@ final readonly class ValueCoercer
         $items = is_array($node) && array_is_list($node) ? $node : [$node];
         $values = [];
 
-        /** @var mixed $item */
+        /** @var mixed $item Psalm reports a mixed assignment without it; a list literal holds any literals (E-077). */
         foreach ($items as $item) {
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced literal has any value (E-077). */
             $value = $this->literal(node: $item, type: $itemType, variables: $variables);
             array_push($values, $value === Undefined::Value ? null : $value);
         }
@@ -279,17 +279,17 @@ final readonly class ValueCoercer
     private function literalObject(mixed $node, InputObjectType $type, array $variables): array
     {
         if (!is_array($node)) {
-            throw self::invalid($node, "Expected type \"{$type->name}\" to be an object.");
+            throw InvalidInputValueException::notAnObject(value: $node, path: '', type: $type->name);
         }
 
         if ($node !== [] && array_is_list($node)) {
-            throw self::invalid($node, "Expected type \"{$type->name}\" to be an object.");
+            throw InvalidInputValueException::notAnObject(value: $node, path: '', type: $type->name);
         }
 
         $coerced = [];
 
         foreach ($type->fields as $field) {
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced input field has any value (E-077). */
             $value = $this->literalField(field: $field, node: $node, variables: $variables);
 
             if ($value !== Undefined::Value) {
@@ -309,7 +309,7 @@ final readonly class ValueCoercer
      */
     private function literalField(Argument $field, array $node, array $variables): mixed
     {
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports a mixed assignment without it; a coerced input field has any value (E-077). */
         $value = array_key_exists($field->name, $node) ? $this->literal(node: $node[$field->name], type: $field->type, variables: $variables) : Undefined::Value;
 
         if ($value === Undefined::Value && $field->hasDefault()) {
@@ -317,11 +317,11 @@ final readonly class ValueCoercer
         }
 
         if ($value === Undefined::Value && $field->type instanceof NonNullType) {
-            throw self::invalid($node, "Field \"{$field->name}\" of required type \"" . Notation::of($field->type) . '" was not provided.');
+            throw InvalidInputValueException::fieldNotProvided(value: $node, path: '', field: $field->name, type: Notation::of($field->type));
         }
 
         if ($value === null && $field->type instanceof NonNullType) {
-            throw self::invalid($node, "Field \"{$field->name}\" of non-null type \"" . Notation::of($field->type) . '" must not be null.');
+            throw InvalidInputValueException::fieldNull(value: $node, field: $field->name, type: Notation::of($field->type));
         }
 
         return $value;
@@ -332,7 +332,7 @@ final readonly class ValueCoercer
         try {
             return $type->parseValue($value);
         } catch (Throwable $error) {
-            throw self::invalid($node, $error instanceof ClientSafe ? $error->clientMessage() : "Expected type \"{$type->name}\".");
+            throw InvalidInputValueException::notParsed(value: $node, path: '', type: Notation::of($type), previous: $error);
         }
     }
 
@@ -341,19 +341,7 @@ final readonly class ValueCoercer
         try {
             return $type->parseValue($value);
         } catch (Throwable $error) {
-            throw self::invalidAt(value: $value, path: $path, reason: $error instanceof ClientSafe ? $error->clientMessage() : "Expected type \"{$type->name}\".");
+            throw InvalidInputValueException::notParsed(value: $value, path: $path, type: Notation::of($type), previous: $error);
         }
-    }
-
-    private static function invalid(mixed $value, string $reason): CoercionException
-    {
-        return CoercionException::invalidInput(ValuePrinter::print($value) . '; ' . $reason);
-    }
-
-    private static function invalidAt(mixed $value, string $path, string $reason): CoercionException
-    {
-        $at = str_contains($path, '.') || str_contains($path, '[') ? " at \"{$path}\"" : '';
-
-        return CoercionException::invalidInput(ValuePrinter::print($value) . $at . '; ' . $reason);
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Execution;
 
-use KaririCode\GraphQL\Exception\ConfigurationException;
+use KaririCode\GraphQL\Exception\InvalidSettingException;
 
 // ── Execution: ExecutionLimits ───────────────────────────────────────
 // How deep and how large an operation may be.
@@ -18,7 +18,7 @@ use KaririCode\GraphQL\Exception\ConfigurationException;
  * over either limit fails validation, so a client cannot make the server
  * walk an unbounded tree.
  *
- * Preconditions: both limits are at least 1; ConfigurationException
+ * Preconditions: both limits are at least 1; InvalidSettingException
  * otherwise.
  *
  * Thread-safety: immutable value.
@@ -41,11 +41,11 @@ final readonly class ExecutionLimits
         public int $maxFields = 1000,
     ) {
         if ($maxDepth < 1) {
-            throw ConfigurationException::invalidSetting('ExecutionLimits', 'maxDepth must be at least 1');
+            throw InvalidSettingException::maxDepthBelowOne($maxDepth);
         }
 
         if ($maxFields < 1) {
-            throw ConfigurationException::invalidSetting('ExecutionLimits', 'maxFields must be at least 1');
+            throw InvalidSettingException::maxFieldsBelowOne($maxFields);
         }
     }
 }

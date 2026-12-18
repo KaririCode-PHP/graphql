@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\GraphQL\Tests\Unit\Core\Language;
 
 use KaririCode\GraphQL\Core\Definition\Undefined;
+use KaririCode\GraphQL\Enum\DocumentElement;
 use KaririCode\GraphQL\Enum\OperationType;
-use KaririCode\GraphQL\Exception\GqlCode;
+use KaririCode\GraphQL\Exception\EmptySelectionSetException;
+use KaririCode\GraphQL\Exception\InvalidDocumentNameException;
+use KaririCode\GraphQL\Exception\InvalidLocationException;
 use KaririCode\GraphQL\Exception\InvalidOperationException;
 use KaririCode\GraphQL\Core\Language\Directive;
 use KaririCode\GraphQL\Core\Language\EnumLiteral;
@@ -50,10 +53,10 @@ final class LanguageTest extends TestCase
     #[Test]
     public function anIntegerKeyIsNotAName(): void
     {
-        $this->expectException(InvalidOperationException::class);
-        $this->expectExceptionMessage('[GQL_2630] Argument name "0" is not a GraphQL name');
+        $this->expectException(InvalidDocumentNameException::class);
+        $this->expectExceptionMessage('[GQL_2630] Argument name is not a GraphQL name');
 
-        Name::check('argument', 0);
+        Name::check(DocumentElement::Argument, 0);
     }
 
     #[Test]
@@ -71,40 +74,52 @@ final class LanguageTest extends TestCase
         self::assertNull((new Field('name'))->selectionSet);
     }
 
-    /** @return iterable<string, array{\Closure(): object, string}> */
+    /** @return iterable<string, array{\Closure(): object, class-string<InvalidOperationException>, non-empty-string, array<string, mixed>}> */
     public static function invalidModels(): iterable
     {
-        yield 'field name' => [static fn(): Field => new Field('1st'), 'Field name "1st"'];
-        yield 'alias' => [static fn(): Field => new Field('a', alias: 'b c'), 'Alias name "b c"'];
-        yield 'argument name' => [static fn(): Field => new Field('a', ['x-y' => 1]), 'Argument name "x-y"'];
-        yield 'empty selection set' => [static fn(): Field => new Field('a', selectionSet: []), 'The selection set of field a is empty'];
-        yield 'empty fragment' => [static fn(): InlineFragment => new InlineFragment([]), 'The selection set of an inline fragment is empty'];
-        yield 'type condition' => [static fn(): InlineFragment => new InlineFragment([new Field('a')], 'Bad Type'), 'Type condition name "Bad Type"'];
-        yield 'directive name' => [static fn(): Directive => new Directive('@skip'), 'Directive name "@skip"'];
-        yield 'directive argument' => [static fn(): Directive => new Directive('skip', ['if!' => true]), 'Argument name "if!"'];
-        yield 'variable' => [static fn(): Variable => new Variable('$id'), 'Variable name "$id"'];
-        yield 'enum literal' => [static fn(): EnumLiteral => new EnumLiteral('1'), 'Enum literal name "1"'];
-        yield 'enum literal true' => [static fn(): EnumLiteral => new EnumLiteral('true'), 'Enum literal name "true"'];
-        yield 'enum literal false' => [static fn(): EnumLiteral => new EnumLiteral('false'), 'Enum literal name "false"'];
-        yield 'enum literal null' => [static fn(): EnumLiteral => new EnumLiteral('null'), 'Enum literal name "null"'];
-        yield 'variable definition' => [static fn(): VariableDefinition => new VariableDefinition('a.b', 'Int'), 'Variable name "a.b"'];
-        yield 'operation name' => [static fn(): Operation => new Operation(OperationType::Query, [new Field('a')], 'my-query'), 'Operation name "my-query"'];
-        yield 'empty operation' => [static fn(): Operation => new Operation(OperationType::Query, []), 'The selection set of the operation is empty'];
-        yield 'line zero' => [static fn(): Location => new Location(0, 1), 'Source location 0:1 is invalid'];
-        yield 'column zero' => [static fn(): Location => new Location(1, 0), 'Source location 1:0 is invalid'];
+        yield 'field name' => [static fn(): Field => new Field('1st'), InvalidDocumentNameException::class, 'Field name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::Field, 'name' => '1st']];
+        yield 'alias' => [static fn(): Field => new Field('a', alias: 'b c'), InvalidDocumentNameException::class, 'Alias name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::Alias, 'name' => 'b c']];
+        yield 'argument name' => [static fn(): Field => new Field('a', ['x-y' => 1]), InvalidDocumentNameException::class, 'Argument name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::Argument, 'name' => 'x-y']];
+        yield 'empty selection set' => [static fn(): Field => new Field('a', selectionSet: []), EmptySelectionSetException::class, 'The selection set of a field is empty; GraphQL requires at least one selection.', ['field' => 'a']];
+        yield 'empty fragment' => [static fn(): InlineFragment => new InlineFragment([]), EmptySelectionSetException::class, 'The selection set of an inline fragment is empty; GraphQL requires at least one selection.', []];
+        yield 'type condition' => [static fn(): InlineFragment => new InlineFragment([new Field('a')], 'Bad Type'), InvalidDocumentNameException::class, 'Type condition name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::TypeCondition, 'name' => 'Bad Type']];
+        yield 'directive name' => [static fn(): Directive => new Directive('@skip'), InvalidDocumentNameException::class, 'Directive name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::Directive, 'name' => '@skip']];
+        yield 'directive argument' => [static fn(): Directive => new Directive('skip', ['if!' => true]), InvalidDocumentNameException::class, 'Argument name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::Argument, 'name' => 'if!']];
+        yield 'variable' => [static fn(): Variable => new Variable('$id'), InvalidDocumentNameException::class, 'Variable name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::Variable, 'name' => '$id']];
+        yield 'enum literal' => [static fn(): EnumLiteral => new EnumLiteral('1'), InvalidDocumentNameException::class, 'Enum literal name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::EnumLiteral, 'name' => '1']];
+        yield 'enum literal true' => [static fn(): EnumLiteral => new EnumLiteral('true'), InvalidDocumentNameException::class, 'Enum literal name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::EnumLiteral, 'name' => 'true']];
+        yield 'enum literal false' => [static fn(): EnumLiteral => new EnumLiteral('false'), InvalidDocumentNameException::class, 'Enum literal name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::EnumLiteral, 'name' => 'false']];
+        yield 'enum literal null' => [static fn(): EnumLiteral => new EnumLiteral('null'), InvalidDocumentNameException::class, 'Enum literal name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::EnumLiteral, 'name' => 'null']];
+        yield 'variable definition' => [static fn(): VariableDefinition => new VariableDefinition('a.b', 'Int'), InvalidDocumentNameException::class, 'Variable name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::Variable, 'name' => 'a.b']];
+        yield 'operation name' => [static fn(): Operation => new Operation(OperationType::Query, [new Field('a')], 'my-query'), InvalidDocumentNameException::class, 'Operation name is not a GraphQL name: a letter or "_" followed by letters, digits or "_".', ['element' => DocumentElement::Operation, 'name' => 'my-query']];
+        yield 'empty operation' => [static fn(): Operation => new Operation(OperationType::Query, []), EmptySelectionSetException::class, 'The selection set of the operation is empty; GraphQL requires at least one selection.', []];
+        yield 'line zero' => [static fn(): Location => new Location(0, 1), InvalidLocationException::class, 'The lines and columns of a source location start at 1.', ['locationLine' => 0, 'locationColumn' => 1]];
+        yield 'column zero' => [static fn(): Location => new Location(1, 0), InvalidLocationException::class, 'The lines and columns of a source location start at 1.', ['locationLine' => 1, 'locationColumn' => 0]];
     }
 
-    /** @param \Closure(): object $build */
+    /**
+     * The document is what the client sent: a name it got wrong stays out of
+     * the message and lives in the typed data of the failure (E-047).
+     *
+     * @param \Closure(): object $build
+     * @param class-string<InvalidOperationException> $class
+     * @param non-empty-string $message
+     * @param array<string, mixed> $data
+     */
     #[Test]
     #[DataProvider('invalidModels')]
-    public function aModelNoDocumentCanProduceIsRejected(\Closure $build, string $message): void
+    public function aModelNoDocumentCanProduceIsRejected(\Closure $build, string $class, string $message, array $data): void
     {
         try {
             $build();
             self::fail('expected an InvalidOperationException');
         } catch (InvalidOperationException $error) {
-            self::assertStringContainsString($message, $error->getMessage());
-            self::assertContains($error->errorCode, [GqlCode::InvalidDocumentName, GqlCode::EmptySelectionSet, GqlCode::InvalidLocation]);
+            self::assertInstanceOf($class, $error);
+            self::assertStringEndsWith($message, $error->getMessage());
+
+            foreach ($data as $property => $value) {
+                self::assertSame($value, (new \ReflectionProperty($error, $property))->getValue($error), $property);
+            }
         }
     }
 

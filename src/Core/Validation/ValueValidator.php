@@ -96,7 +96,7 @@ final readonly class ValueValidator
 
     private function list(mixed $value, ListType $type, ?Location $location): void
     {
-        /** @var mixed $item */
+        /** @var mixed $item Psalm reports a mixed assignment without it; a list literal holds any literals (E-077). */
         foreach (is_array($value) && array_is_list($value) ? $value : [$value] as $item) {
             $this->validate(value: $item, type: $type->ofType, locationDefault: false, location: $location);
         }
@@ -117,7 +117,7 @@ final readonly class ValueValidator
     private function fields(array $value, InputObjectType $type, ?Location $location): void
     {
 
-        /** @var mixed $fieldValue */
+        /** @var mixed $fieldValue Psalm reports a mixed assignment without it; an input object literal holds any literals (E-077). */
         foreach ($value as $name => $fieldValue) {
             $field = $type->field((string) $name);
 

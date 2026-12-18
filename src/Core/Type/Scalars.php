@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Type;
 
-use KaririCode\GraphQL\Core\Error\ValuePrinter;
-use KaririCode\GraphQL\Exception\CoercionException;
+use KaririCode\GraphQL\Exception\InvalidInputValueException;
+use KaririCode\GraphQL\Exception\InvalidOutputValueException;
 use Stringable;
 
 // ── Type: Scalars ────────────────────────────────────────────────────
@@ -32,7 +32,7 @@ use Stringable;
  * Example:
  *
  *     Scalars::int()->serialize(7.0);   // 7
- *     Scalars::int()->parseValue('7');  // CoercionException: Int cannot represent non-integer value: "7"
+ *     Scalars::int()->parseValue('7');  // InvalidInputValueException: Int cannot represent non-integer value: "7"
  *
  * References: GraphQL October 2021 §3.5.1–§3.5.5.
  *
@@ -71,7 +71,6 @@ final class Scalars
 
     private static function serializeInt(mixed $value): int
     {
-        /** @var mixed $number */
         $number = match (true) {
             is_bool($value) => (int) $value,
             is_string($value) && preg_match('/\A-?(?:0|[1-9][0-9]{0,18})\z/', $value) === 1 => (float) $value,
@@ -79,19 +78,19 @@ final class Scalars
         };
 
         if (!is_int($number) && !self::isIntegral($number)) {
-            throw CoercionException::invalidOutput('Int cannot represent a non-integer value of type ' . get_debug_type($value) . '.');
+            throw InvalidOutputValueException::notAnInteger($value);
         }
 
-        return self::within32Bits($number) ?? throw CoercionException::invalidOutput('Int cannot represent a value outside the signed 32-bit range.');
+        return self::within32Bits($number) ?? throw InvalidOutputValueException::outside32Bits($value);
     }
 
     private static function parseInt(mixed $value): int
     {
         if (!is_int($value) && !self::isIntegral($value)) {
-            throw CoercionException::invalidInput('Int cannot represent non-integer value: ' . ValuePrinter::print($value));
+            throw InvalidInputValueException::notAnInteger($value);
         }
 
-        return self::within32Bits($value) ?? throw CoercionException::invalidInput('Int cannot represent non 32-bit signed integer value: ' . ValuePrinter::print($value));
+        return self::within32Bits($value) ?? throw InvalidInputValueException::outside32Bits($value);
     }
 
     private static function serializeFloat(mixed $value): float
@@ -107,7 +106,7 @@ final class Scalars
         }
 
         if (!is_float($number) || !is_finite($number)) {
-            throw CoercionException::invalidOutput('Float cannot represent a non-numeric value of type ' . get_debug_type($value) . '.');
+            throw InvalidOutputValueException::notAFloat($value);
         }
 
         return $number;
@@ -120,7 +119,7 @@ final class Scalars
         }
 
         if (!is_float($value) || !is_finite($value)) {
-            throw CoercionException::invalidInput('Float cannot represent non numeric value: ' . ValuePrinter::print($value));
+            throw InvalidInputValueException::notAFloat($value);
         }
 
         return $value;
@@ -133,13 +132,13 @@ final class Scalars
             is_bool($value) => $value ? 'true' : 'false',
             is_int($value), is_float($value) && is_finite($value) => (string) $value,
             $value instanceof Stringable => (string) $value,
-            default => throw CoercionException::invalidOutput('String cannot represent a value of type ' . get_debug_type($value) . '.'),
+            default => throw InvalidOutputValueException::notAString($value),
         };
     }
 
     private static function parseString(mixed $value): string
     {
-        return is_string($value) ? $value : throw CoercionException::invalidInput('String cannot represent a non string value: ' . ValuePrinter::print($value));
+        return is_string($value) ? $value : throw InvalidInputValueException::notAString($value);
     }
 
     private static function serializeBoolean(mixed $value): bool
@@ -148,13 +147,13 @@ final class Scalars
             is_bool($value) => $value,
             is_int($value) => $value !== 0,
             is_float($value) && is_finite($value) => $value !== 0.0,
-            default => throw CoercionException::invalidOutput('Boolean cannot represent a non-boolean value of type ' . get_debug_type($value) . '.'),
+            default => throw InvalidOutputValueException::notABoolean($value),
         };
     }
 
     private static function parseBoolean(mixed $value): bool
     {
-        return is_bool($value) ? $value : throw CoercionException::invalidInput('Boolean cannot represent a non boolean value: ' . ValuePrinter::print($value));
+        return is_bool($value) ? $value : throw InvalidInputValueException::notABoolean($value);
     }
 
     private static function serializeId(mixed $value): string
@@ -163,7 +162,7 @@ final class Scalars
             is_string($value) => $value,
             is_int($value) => (string) $value,
             $value instanceof Stringable => (string) $value,
-            default => throw CoercionException::invalidOutput('ID cannot represent a value of type ' . get_debug_type($value) . '.'),
+            default => throw InvalidOutputValueException::notRepresentable(value: $value, type: 'ID'),
         };
     }
 
@@ -172,7 +171,7 @@ final class Scalars
         return match (true) {
             is_string($value) => $value,
             is_int($value) => (string) $value,
-            default => throw CoercionException::invalidInput('ID cannot represent value: ' . ValuePrinter::print($value)),
+            default => throw InvalidInputValueException::notRepresentable(value: $value, type: 'ID'),
         };
     }
 

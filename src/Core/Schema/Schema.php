@@ -9,7 +9,7 @@ use KaririCode\GraphQL\Contract\CompositeType;
 use KaririCode\GraphQL\Contract\NamedType;
 use KaririCode\GraphQL\Contract\Type;
 use KaririCode\GraphQL\Enum\OperationType;
-use KaririCode\GraphQL\Exception\SchemaException;
+use KaririCode\GraphQL\Exception\UnknownTypeException;
 use KaririCode\GraphQL\Core\Type\InterfaceType;
 use KaririCode\GraphQL\Core\Type\ListType;
 use KaririCode\GraphQL\Core\Type\NonNullType;
@@ -95,7 +95,7 @@ final readonly class Schema
             return $type;
         }
 
-        return $this->typeMap[$type] ?? throw SchemaException::unknownType($type, 'a type reference');
+        return $this->typeMap[$type] ?? throw UnknownTypeException::notInSchema($type);
     }
 
     /** The named type under any list and non-null wrappers. */
@@ -107,7 +107,7 @@ final readonly class Schema
             $resolved = $this->resolve($resolved->ofType);
         }
 
-        return $resolved instanceof NamedType ? $resolved : throw SchemaException::unknownType(get_debug_type($resolved), 'a type reference');
+        return $resolved instanceof NamedType ? $resolved : throw UnknownTypeException::notInSchema(get_debug_type($resolved));
     }
 
     /** @return list<ObjectType> the object types a value of this type can have */

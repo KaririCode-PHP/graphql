@@ -18,4 +18,15 @@ return [
         'infection/infection' => '0.35.5',
         'tomasvotruba/cognitive-complexity' => '1.2.0',
     ],
+    // Instruction lanes of the request path (Specification 4.8.1 §13.4,
+    // E-078; ADR-010): composer perf-cachegrind, which needs Valgrind.
+    'performance' => [
+        'benchmarks' => [
+            'graphql-query' => ['script' => 'tools/quality/lane-query.php'],
+            'graphql-input' => ['script' => 'tools/quality/lane-input.php'],
+        ],
+        'modes' => ['opcache', 'jit'],
+        'tolerance' => 0.01,
+        'instruction_baseline' => 'tools/quality/devkit-instructions.json',
+    ],
 ];

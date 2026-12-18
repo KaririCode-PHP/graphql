@@ -7,7 +7,7 @@ namespace KaririCode\GraphQL\Core\Type;
 use KaririCode\GraphQL\Contract\InputType;
 use KaririCode\GraphQL\Contract\OutputType;
 use KaririCode\GraphQL\Contract\Type;
-use KaririCode\GraphQL\Exception\SchemaException;
+use KaririCode\GraphQL\Exception\NestedNonNullException;
 
 // ── Type: NonNullType ────────────────────────────────────────────────
 // A wrapper: the wrapped type without null.
@@ -20,7 +20,7 @@ use KaririCode\GraphQL\Exception\SchemaException;
  * non-null type must be present and not null.
  *
  * Preconditions: the wrapped type is not itself non-null
- * (SchemaException otherwise).
+ * (NestedNonNullException otherwise).
  *
  * Thread-safety: immutable value.
  *
@@ -41,7 +41,7 @@ final readonly class NonNullType implements InputType, OutputType
         public Type|string $ofType,
     ) {
         if ($ofType instanceof self) {
-            throw SchemaException::nestedNonNull();
+            throw NestedNonNullException::wrapped();
         }
     }
 }

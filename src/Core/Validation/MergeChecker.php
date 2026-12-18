@@ -51,7 +51,6 @@ final readonly class MergeChecker
     /** @param list<Selection> $selections */
     public function check(CompositeType $parent, array $selections): void
     {
-        /** @var array<string, array{Field, CompositeType}> $first */
         $first = [];
 
         foreach ($this->flatten($parent, $selections) as [$field, $type]) {
@@ -91,7 +90,7 @@ final readonly class MergeChecker
                 $fields[] = [$selection, $parent];
             } elseif ($selection instanceof InlineFragment) {
                 $type = $selection->typeCondition === null ? $parent : $this->schema->type($selection->typeCondition);
-                $fields = [...$fields, ...$this->flatten($type instanceof CompositeType ? $type : $parent, $selection->selectionSet)];
+                array_push($fields, ...$this->flatten($type instanceof CompositeType ? $type : $parent, $selection->selectionSet));
             }
         }
 
@@ -106,7 +105,7 @@ final readonly class MergeChecker
                 return false;
             }
 
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; argument literals hold any values (E-077). */
             foreach ($left as $key => $value) {
                 if (!self::same($value, $right[$key])) {
                     return false;

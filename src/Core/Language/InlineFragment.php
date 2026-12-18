@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Language;
 
-use KaririCode\GraphQL\Exception\InvalidOperationException;
+use KaririCode\GraphQL\Enum\DocumentElement;
+use KaririCode\GraphQL\Exception\EmptySelectionSetException;
 
 // ── Language: InlineFragment ─────────────────────────────────────────
 // A selection set that applies when the value has a given type.
@@ -45,11 +46,11 @@ final readonly class InlineFragment implements Selection
         public array $directives = [],
     ) {
         if ($selectionSet === []) {
-            throw InvalidOperationException::emptySelectionSet('an inline fragment');
+            throw EmptySelectionSetException::ofInlineFragment();
         }
 
         if ($typeCondition !== null) {
-            Name::check('type condition', $typeCondition);
+            Name::check(DocumentElement::TypeCondition, $typeCondition);
         }
     }
 }

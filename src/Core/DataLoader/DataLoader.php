@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\GraphQL\Core\DataLoader;
 
 use Closure;
-use KaririCode\GraphQL\Exception\ConfigurationException;
-use KaririCode\GraphQL\Exception\ExecutionException;
 use KaririCode\GraphQL\Core\Execution\Deferred;
+use KaririCode\GraphQL\Exception\InvalidBatchResultException;
+use KaririCode\GraphQL\Exception\InvalidSettingException;
 use Throwable;
 
 // ── DataLoader: DataLoader ───────────────────────────────────────────
@@ -25,7 +25,7 @@ use Throwable;
  * clear() or clearAll(), so a key is fetched once per loader. Keys follow
  * PHP array keys: "1" and 1 are the same key.
  *
- * Preconditions: `maxBatchSize` is at least 1 (ConfigurationException
+ * Preconditions: `maxBatchSize` is at least 1 (InvalidSettingException
  * otherwise); create loaders per request, so one user's data never
  * serves another's.
  *
@@ -62,7 +62,7 @@ final class DataLoader
         int $maxBatchSize = 100,
     ) {
         if ($maxBatchSize < 1) {
-            throw ConfigurationException::invalidSetting('DataLoader', 'maxBatchSize must be at least 1');
+            throw InvalidSettingException::maxBatchSizeBelowOne($maxBatchSize);
         }
 
         $this->maxBatchSize = $maxBatchSize;
@@ -138,7 +138,7 @@ final class DataLoader
     private function fetch(array $keys): void
     {
         try {
-            /** @var mixed $results */
+            /** @var mixed $results Psalm reports a mixed assignment without it; a batch function may return anything, checked below (E-077). */
             $results = ($this->batch)($keys);
         } catch (Throwable $error) {
             $this->fail($keys, $error);
@@ -152,7 +152,7 @@ final class DataLoader
             return;
         }
 
-        $this->fail($keys, ExecutionException::invalidBatchResult(get_debug_type($results)));
+        $this->fail($keys, InvalidBatchResultException::notAnArray(get_debug_type($results)));
     }
 
     /**
@@ -162,7 +162,7 @@ final class DataLoader
     private function store(array $keys, array $results): void
     {
         foreach ($keys as $key) {
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; a batch result maps keys to any values (E-077). */
             $value = $results[$key] ?? null;
 
             if ($value instanceof Throwable) {

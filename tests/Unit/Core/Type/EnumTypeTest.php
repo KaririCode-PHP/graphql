@@ -7,6 +7,7 @@ namespace KaririCode\GraphQL\Tests\Unit\Core\Type;
 use KaririCode\GraphQL\Core\Definition\EnumValue;
 use KaririCode\GraphQL\Exception\CoercionException;
 use KaririCode\GraphQL\Exception\GqlCode;
+use KaririCode\GraphQL\Exception\InvalidInputValueException;
 use KaririCode\GraphQL\Exception\SchemaException;
 use KaririCode\GraphQL\Core\Type\EnumType;
 use PHPUnit\Framework\Attributes\Test;
@@ -88,15 +89,21 @@ final class EnumTypeTest extends TestCase
             }
         }
 
-        $this->expectExceptionMessage('Value 1 does not exist in "Status" enum.');
-        $status->parseValue(1);
+        try {
+            $status->parseValue(1);
+            self::fail('expected an InvalidInputValueException');
+        } catch (InvalidInputValueException $error) {
+            self::assertSame('Value 1 does not exist in "Status" enum.', $error->clientMessage());
+            self::assertSame('[GQL_2640] The value does not exist in enum "Status".', $error->getMessage());
+            self::assertSame(1, $error->value);
+        }
     }
 
     #[Test]
     public function aRepeatedNameIsRejected(): void
     {
         $this->expectException(SchemaException::class);
-        $this->expectExceptionMessage('[GQL_2605] Value "ACTIVE" is defined more than once in enum Status.');
+        $this->expectExceptionMessage('[GQL_2605] Enum value "ACTIVE" is defined more than once in "Status".');
 
         new EnumType('Status', ['ACTIVE', 'ACTIVE']);
     }

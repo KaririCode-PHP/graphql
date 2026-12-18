@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Contract;
 
-use KaririCode\GraphQL\Exception\CoercionException;
+use KaririCode\GraphQL\Exception\InvalidInputValueException;
+use KaririCode\GraphQL\Exception\InvalidOutputValueException;
 
 // ── Contract: LeafType ───────────────────────────────────────────────
 // A scalar or enum: the end of every selection.
@@ -13,9 +14,10 @@ use KaririCode\GraphQL\Exception\CoercionException;
 /**
  * Converts between internal values and the values a response or a
  * request carries: serialize() for results, parseValue() for variables
- * and argument literals. Both throw CoercionException, or any exception,
- * for a value the type cannot represent; the executor turns a failure
- * into a field or request error.
+ * and argument literals. serialize() throws an InvalidOutputValueException
+ * and parseValue() an InvalidInputValueException, or any exception, for a
+ * value the type cannot represent; the executor turns a failure into a
+ * field or request error.
  *
  * Preconditions: none.
  *
@@ -35,9 +37,9 @@ use KaririCode\GraphQL\Exception\CoercionException;
  */
 interface LeafType extends NamedType, InputType, OutputType
 {
-    /** @throws CoercionException */
+    /** @throws InvalidOutputValueException */
     public function serialize(mixed $value): mixed;
 
-    /** @throws CoercionException */
+    /** @throws InvalidInputValueException */
     public function parseValue(mixed $value): mixed;
 }

@@ -1,7 +1,7 @@
 # Contributing to KaririCode GraphQL
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification V4.3.3**. A pull request is mergeable only
+and the **KaririCode Specification 4.8.1**. A pull request is mergeable only
 when `composer check` passes.
 
 ## Requirements
@@ -54,12 +54,19 @@ in the QD-V433 record.
    `ClientSafe`, output errors name types, not values.
 7. Every exception carries a code from block 2600–2699 and implements
    `Exception\GraphQLException` (ADR-004); `src` throws no SPL exception.
-8. Calls with three or more arguments name them (Spec V4.3.3 §30).
+   Each code has its own final class, built only by named constructors that
+   take no text; a value a client sent is typed data, never text of the
+   message (ADR-009, Specification 4.8.1 §8.4).
+8. Calls with three or more arguments name them (Specification 4.8.1 §30).
+9. A change on the path of a request keeps the lanes `graphql-query` and
+   `graphql-input` within 1% of their baseline: run `composer
+   perf-cachegrind` (Valgrind), and move the baseline only in a reviewed
+   commit (ADR-010).
 
 ### Documentation
 
 - Every type has a docblock with its role, preconditions, thread safety,
-  side effects, an example and references (Spec V4.3.3 §17).
+  side effects, an example and references (Specification 4.8.1 §17).
 - No tautological docs ("Gets the…", "Executes the…", "Represents a…") and
   no `{@inheritDoc}`.
 

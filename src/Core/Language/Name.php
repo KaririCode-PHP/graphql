@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Language;
 
-use KaririCode\GraphQL\Exception\InvalidOperationException;
+use KaririCode\GraphQL\Enum\DocumentElement;
+use KaririCode\GraphQL\Exception\InvalidDocumentNameException;
 
 // ── Language: Name ───────────────────────────────────────────────────
 // The GraphQL name syntax.
@@ -44,12 +45,12 @@ final class Name
      * Accepts an array key too: a list given where names belong has
      * integer keys, which are not names.
      *
-     * @throws InvalidOperationException for a name outside the syntax
+     * @throws InvalidDocumentNameException for a name outside the syntax
      */
-    public static function check(string $kind, int|string $name): void
+    public static function check(DocumentElement $element, int|string $name): void
     {
         if (!is_string($name) || !self::isValid($name)) {
-            throw InvalidOperationException::invalidName($kind, (string) $name);
+            throw InvalidDocumentNameException::notAName(element: $element, name: (string) $name);
         }
     }
 }

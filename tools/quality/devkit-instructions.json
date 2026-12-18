@@ -1,0 +1,22 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.28",
+    "lanes": {
+        "graphql-input/jit": {
+            "instructions": 76653568,
+            "ratio": null
+        },
+        "graphql-input/opcache": {
+            "instructions": 95249176,
+            "ratio": null
+        },
+        "graphql-query/jit": {
+            "instructions": 1358012906,
+            "ratio": null
+        },
+        "graphql-query/opcache": {
+            "instructions": 1630568603,
+            "ratio": null
+        }
+    }
+}

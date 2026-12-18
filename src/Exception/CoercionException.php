@@ -4,75 +4,42 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Exception;
 
-use KaririCode\Exception\ValidationException;
 use KaririCode\GraphQL\Contract\ClientSafe;
 
 // ── Exception: CoercionException ─────────────────────────────────────
-// A value does not fit its GraphQL type (codes 2640–2642).
+// A value its GraphQL type cannot represent (codes 2640–2642).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Reports a value its type cannot coerce: an input value (a variable, an
- * argument) a scalar or enum rejects, a resolved value a leaf type cannot
- * serialize, a null where the schema promised a value. The built-in
- * scalars and enums throw it, and custom scalars may throw it too. Its
- * reason is written by the package and names no internal state, so it is
- * ClientSafe: the response carries the reason, without the
- * "[GQL_NNNN]" prefix of the exception message.
+ * Groups the failures of value coercion: an input value of a request that
+ * its type refuses (InvalidInputValueException, GQL_2640, a Validation
+ * failure), a value a resolver returned that its type cannot represent
+ * (InvalidOutputValueException, GQL_2641) and a null where the field is
+ * non-null (NullForNonNullFieldException, GQL_2642), both Configuration
+ * failures. Each one is ClientSafe: the response error carries its client
+ * message, worded as graphql-js words it.
  *
- * Preconditions: built only through the named constructors.
+ * Since 6.0.0 it is an interface: each failure is its own final class
+ * (ADR-009), and a catch of this name keeps working.
  *
- * Thread-safety: an exception, created per failure.
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
+ *
+ * Thread-safety: an interface.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     $parse = static fn (mixed $value): string => is_string($value) && preg_match('/\A\d{5}\z/', $value) === 1
- *         ? $value
- *         : throw CoercionException::invalidInput('ZipCode expects five digits.');
+ *     try {
+ *         $id = Scalars::id()->parseValue($input);
+ *     } catch (CoercionException $e) {
+ *         $error = GraphQLError::badInput($e->clientMessage());
+ *     }
  *
- * References: GraphQL October 2021 §3.5 (scalar coercion), §3.9 (enum
- * coercion) and §6.4.3 (value completion); ADR-005.
+ * References: GraphQL October 2021 §3.5 (scalars) and §6.4.3 (value
+ * completion); KaririCode Specification 4.8.1 §8.4; ADR-005, ADR-009.
  *
  * @api
  */
-final class CoercionException extends ValidationException implements GraphQLException, ClientSafe
-{
-    private string $reason = '';
-
-    public static function invalidInput(string $reason): self
-    {
-        return self::because(GqlCode::InvalidInputValue, $reason);
-    }
-
-    public static function invalidOutput(string $reason): self
-    {
-        return self::because(GqlCode::InvalidOutputValue, $reason);
-    }
-
-    public static function nullForNonNull(string $field): self
-    {
-        return self::because(GqlCode::NullForNonNullField, "Cannot return null for non-nullable field {$field}.");
-    }
-
-    #[\Override]
-    public function clientMessage(): string
-    {
-        return $this->reason;
-    }
-
-    #[\Override]
-    public function extensions(): array
-    {
-        return ['code' => $this->errorCode === GqlCode::InvalidInputValue ? 'BAD_USER_INPUT' : 'INTERNAL_SERVER_ERROR'];
-    }
-
-    private static function because(GqlCode $code, string $reason): self
-    {
-        $exception = new self($code, $reason);
-        $exception->reason = $reason;
-
-        return $exception;
-    }
-}
+interface CoercionException extends GraphQLException, ClientSafe {}

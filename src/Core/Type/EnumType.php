@@ -6,9 +6,10 @@ namespace KaririCode\GraphQL\Core\Type;
 
 use KaririCode\GraphQL\Contract\LeafType;
 use KaririCode\GraphQL\Core\Definition\EnumValue;
-use KaririCode\GraphQL\Core\Error\ValuePrinter;
-use KaririCode\GraphQL\Exception\CoercionException;
-use KaririCode\GraphQL\Exception\SchemaException;
+use KaririCode\GraphQL\Enum\SchemaElement;
+use KaririCode\GraphQL\Exception\DuplicateMemberException;
+use KaririCode\GraphQL\Exception\InvalidInputValueException;
+use KaririCode\GraphQL\Exception\InvalidOutputValueException;
 use UnitEnum;
 
 // ── Type: EnumType ───────────────────────────────────────────────────
@@ -76,7 +77,7 @@ final readonly class EnumType implements LeafType
             }
         }
 
-        throw CoercionException::invalidOutput("Enum \"{$this->name}\" cannot represent a value of type " . get_debug_type($value) . '.');
+        throw InvalidOutputValueException::notAnEnumValue(value: $value, type: $this->name);
     }
 
     #[\Override]
@@ -86,7 +87,7 @@ final readonly class EnumType implements LeafType
             return $this->values[$value]->value;
         }
 
-        throw CoercionException::invalidInput('Value ' . ValuePrinter::print($value) . " does not exist in \"{$this->name}\" enum.");
+        throw InvalidInputValueException::notAnEnumValue(value: $value, type: $this->name);
     }
 
     public function value(string $name): ?EnumValue
@@ -103,14 +104,14 @@ final readonly class EnumType implements LeafType
     {
         $normalized = [];
 
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports a mixed assignment without it; an enum value maps to any internal value (E-077). */
         foreach ($values as $key => $value) {
             [$valueName, $definition] = is_int($key) && is_string($value)
                 ? [$value, new EnumValue($value)]
                 : [$key, $value instanceof EnumValue ? $value : new EnumValue($value)];
 
             if (array_key_exists($valueName, $normalized)) {
-                throw SchemaException::duplicateMember(kind: 'value', owner: "enum {$name}", name: (string) $valueName);
+                throw DuplicateMemberException::of(element: SchemaElement::EnumValue, owner: $name, name: (string) $valueName);
             }
 
             $normalized[$valueName] = $definition;

@@ -6,7 +6,8 @@ namespace KaririCode\GraphQL\Core\Type;
 
 use KaririCode\GraphQL\Core\Definition\Argument;
 use KaririCode\GraphQL\Core\Definition\FieldDefinition;
-use KaririCode\GraphQL\Exception\SchemaException;
+use KaririCode\GraphQL\Enum\SchemaElement;
+use KaririCode\GraphQL\Exception\DuplicateMemberException;
 
 // ── Type: Members ────────────────────────────────────────────────────
 // Indexes the fields of a type by name, rejecting repeated names.
@@ -25,7 +26,7 @@ use KaririCode\GraphQL\Exception\SchemaException;
  *
  * Example:
  *
- *     $index = Members::index([new FieldDefinition('id', 'ID')], 'type User'); // ['id' => FieldDefinition]
+ *     $index = Members::index([new FieldDefinition('id', 'ID')], 'User'); // ['id' => FieldDefinition]
  *
  * References: GraphQL October 2021 §3.6 (field names are unique).
  *
@@ -46,7 +47,7 @@ final class Members
 
         foreach ($members as $member) {
             if (array_key_exists($member->name, $index)) {
-                throw SchemaException::duplicateMember(kind: 'field', owner: $owner, name: $member->name);
+                throw DuplicateMemberException::of(element: $member instanceof FieldDefinition ? SchemaElement::Field : SchemaElement::InputField, owner: $owner, name: $member->name);
             }
 
             $index[$member->name] = $member;

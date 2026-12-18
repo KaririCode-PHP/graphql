@@ -39,8 +39,15 @@ final class ArfaConformanceTest extends TestCase
 
     private const array FAMILIES = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Runtime::class];
 
-    /** The concrete exceptions of the package, each built by named constructors only. */
-    private const array EXCEPTIONS = ['CoercionException', 'ConfigurationException', 'ExecutionException', 'InvalidOperationException', 'SchemaException', 'UnsupportedRequestException'];
+    /** The concrete exceptions of the package, one per code, each built by named constructors only (§8.4, ADR-009). */
+    private const array EXCEPTIONS = [
+        'DuplicateMemberException', 'DuplicateTypeException', 'EmptySelectionSetException', 'EmptyTypeException',
+        'InvalidBatchResultException', 'InvalidDocumentNameException', 'InvalidImplementationException', 'InvalidInputValueException',
+        'InvalidInterfaceException', 'InvalidLocationException', 'InvalidOutputValueException', 'InvalidSettingException',
+        'InvalidTypeSystemNameException', 'InvalidUnionMemberException', 'NestedNonNullException', 'NotAnInputTypeException',
+        'NotAnOutputTypeException', 'NullForNonNullFieldException', 'ReservedTypeSystemNameException', 'UnknownTypeException',
+        'UnsupportedRequestException',
+    ];
 
     /** Accepted deviation: the signatures of kariricode/router's RequestNormalizer (its ADR-002). */
     private const array OBJECT_PARAMETERS = [
@@ -332,7 +339,7 @@ final class ArfaConformanceTest extends TestCase
             }
         }
 
-        self::assertSame(5, $checked);
+        self::assertSame(7, $checked);
     }
 
     #[Test]
@@ -418,7 +425,7 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.6.0', 'error-code-range' => 'GQL 2600–2699'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'GQL 2600–2699'],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
@@ -520,7 +527,7 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(8, $adrs);
+        self::assertCount(10, $adrs);
 
         foreach ($adrs as $path) {
             $adr = (string) file_get_contents($path);

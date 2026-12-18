@@ -34,5 +34,9 @@ kariricode/router ◄── GraphQLNormalizer: GRAPHQL_QUERY | GRAPHQL_MUTATION 
 | [ADR-006](adr/ADR-006-deferred-values-and-batching.md) | Deferred values on a per-execution queue; DataLoader batches |
 | [ADR-007](adr/ADR-007-validation-limits-and-the-executed-subset.md) | Validation, limits and what 4.0 executes |
 | [ADR-008](adr/ADR-008-failure-codes-for-client-faults.md) | A field error the caller can act on keeps its category |
+| [ADR-009](adr/ADR-009-one-class-per-failure.md) | One final class per failure; families by who fixes it |
+| [ADR-010](adr/ADR-010-instruction-lanes.md) | Instruction lanes for execution and input coercion |
 | [SPEC-001](spec/SPEC-001-graphql-architecture.md) | Component specification |
+| [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results against Specification 4.8.1 |
+| [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Quality record of 5.0.0 against Specification 4.6.0 |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |
