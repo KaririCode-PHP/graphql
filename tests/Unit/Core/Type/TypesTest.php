@@ -53,7 +53,7 @@ final class TypesTest extends TestCase
     public function aRepeatedFieldIsRejectedWhereTheTypeIsBuilt(): void
     {
         $this->expectException(SchemaException::class);
-        $this->expectExceptionMessage('[GQL_2605] Field "id" is defined more than once in type User.');
+        $this->expectExceptionMessage('[GQL_2605] Field "id" is defined more than once in "User".');
 
         new ObjectType('User', [new FieldDefinition('id', 'ID'), new FieldDefinition('id', 'String')]);
     }
@@ -70,7 +70,7 @@ final class TypesTest extends TestCase
         self::assertSame($resolveType, $node->resolveType);
         self::assertSame('Has an id.', $node->description);
 
-        $this->expectExceptionMessage('in interface Node');
+        $this->expectExceptionMessage('is defined more than once in "Node".');
         new InterfaceType('Node', [$id, $id]);
     }
 
@@ -98,7 +98,7 @@ final class TypesTest extends TestCase
         self::assertNull($filter->field('last'));
         self::assertSame('Paging.', $filter->description);
 
-        $this->expectExceptionMessage('[GQL_2605] Field "first" is defined more than once in input Filter.');
+        $this->expectExceptionMessage('[GQL_2605] Input field "first" is defined more than once in "Filter".');
         new InputObjectType('Filter', [$first, $first]);
     }
 
@@ -139,10 +139,10 @@ final class TypesTest extends TestCase
         $a = new FieldDefinition('a', 'Int');
         $b = new FieldDefinition('b', 'Int');
 
-        self::assertSame(['a' => $a, 'b' => $b], Members::index([$a, $b], 'type T'));
-        self::assertSame([], Members::index([], 'type T'));
+        self::assertSame(['a' => $a, 'b' => $b], Members::index([$a, $b], 'T'));
+        self::assertSame([], Members::index([], 'T'));
 
-        $this->expectExceptionMessage('[GQL_2605] Field "a" is defined more than once in type T.');
-        Members::index([$a, $b, $a], 'type T');
+        $this->expectExceptionMessage('[GQL_2605] Field "a" is defined more than once in "T".');
+        Members::index([$a, $b, $a], 'T');
     }
 }

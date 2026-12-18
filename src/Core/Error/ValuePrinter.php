@@ -84,7 +84,7 @@ final class ValuePrinter
     {
         $items = [];
 
-        /** @var mixed $item */
+        /** @var mixed $item Psalm reports a mixed assignment without it; a printed input holds any values (E-077). */
         foreach ($value as $key => $item) {
             $printed = self::value($item, $depth);
             $items[] = array_is_list($value) ? $printed : $key . ': ' . $printed;

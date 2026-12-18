@@ -9,6 +9,7 @@ use KaririCode\GraphQL\Core\Definition\FieldDefinition;
 use KaririCode\GraphQL\Core\Definition\Undefined;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Exception\CoercionException;
+use KaririCode\GraphQL\Exception\InvalidInputValueException;
 use KaririCode\GraphQL\Core\Execution\ValueCoercer;
 use KaririCode\GraphQL\Core\Language\EnumLiteral;
 use KaririCode\GraphQL\Core\Language\Variable;
@@ -208,13 +209,19 @@ final class ValueCoercerTest extends TestCase
     #[Test]
     public function aClientSafeParseErrorKeepsItsMessage(): void
     {
-        $zip = new ScalarType('Zip', static fn(mixed $value): mixed => $value, static fn(mixed $value): string => is_string($value) && strlen($value) === 5 ? $value : throw CoercionException::invalidInput('Zip expects five characters.'));
+        $zip = new ScalarType('Zip', static fn(mixed $value): mixed => $value, static fn(mixed $value): string => is_string($value) && strlen($value) === 5 ? $value : throw InvalidInputValueException::notRepresentable(value: $value, type: 'Zip'));
         $coercer = new ValueCoercer(new Schema(new ObjectType('Query', [new FieldDefinition('a', 'Int', [new Argument('zip', $zip)])])));
 
         self::assertSame('12345', $coercer->literal('12345', 'Zip', []));
-        self::assertEquals([GraphQLError::badInput('Variable "$z" got invalid value "1"; Zip expects five characters.')], $coercer->variables([new VariableDefinition('z', 'Zip')], ['z' => '1'])->errors);
+        self::assertEquals([GraphQLError::badInput('Variable "$z" got invalid value "1"; Zip cannot represent value: "1"')], $coercer->variables([new VariableDefinition('z', 'Zip')], ['z' => '1'])->errors);
 
-        $this->expectExceptionMessage('"1"; Zip expects five characters.');
-        $coercer->literal('1', 'Zip', []);
+        try {
+            $coercer->literal('1', 'Zip', []);
+            self::fail('expected an InvalidInputValueException');
+        } catch (InvalidInputValueException $error) {
+            self::assertSame('"1"; Zip cannot represent value: "1"', $error->clientMessage());
+            self::assertSame('[GQL_2640] Leaf type "Zip" refused the value.', $error->getMessage());
+            self::assertInstanceOf(InvalidInputValueException::class, $error->getPrevious());
+        }
     }
 }

@@ -19,7 +19,7 @@ use KaririCode\GraphQL\Core\Definition\FieldDefinition;
  * tells which. Interfaces implementing interfaces (GraphQL October 2021)
  * are not supported (ADR-007).
  *
- * Preconditions: field names are distinct (SchemaException otherwise).
+ * Preconditions: field names are distinct (DuplicateMemberException otherwise).
  *
  * Thread-safety: immutable value.
  *
@@ -45,7 +45,7 @@ final readonly class InterfaceType implements AbstractType
         public ?Closure $resolveType = null,
         public string $description = '',
     ) {
-        $this->index = Members::index($fields, "interface {$name}");
+        $this->index = Members::index($fields, $name);
     }
 
     public function field(string $name): ?FieldDefinition

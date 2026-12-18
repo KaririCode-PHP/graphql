@@ -91,7 +91,7 @@ final class SchemaTest extends TestCase
         self::assertSame('ID', $schema->named(new ListType(new ListType('ID')))->name);
 
         $this->expectException(SchemaException::class);
-        $this->expectExceptionMessage('[GQL_2604] Type "Ghost" referenced by a type reference is not defined in the schema.');
+        $this->expectExceptionMessage('[GQL_2604] Type "Ghost" is not defined in the schema.');
         $schema->resolve('Ghost');
     }
 
@@ -144,7 +144,7 @@ final class SchemaTest extends TestCase
         self::assertFalse($schema->isPossibleType($composite, $user));
 
         $this->expectException(SchemaException::class);
-        $this->expectExceptionMessage('@anonymous" referenced by a type reference is not defined in the schema.');
+        $this->expectExceptionMessage('@anonymous" is not defined in the schema.');
         $schema->named(new class implements \KaririCode\GraphQL\Contract\Type {});
     }
 
@@ -163,11 +163,11 @@ final class SchemaTest extends TestCase
         $id = static fn(string $name = 'id'): FieldDefinition => new FieldDefinition($name, 'ID');
         $query = static fn(FieldDefinition ...$fields): ObjectType => new ObjectType('Query', $fields === [] ? [$id()] : array_values($fields));
 
-        yield 'unknown reference' => [static fn(): Schema => new Schema($query(new FieldDefinition('me', 'User'))), GqlCode::UnknownType, 'Type "User" referenced by field Query.me is not defined in the schema.'];
-        yield 'unknown argument type' => [static fn(): Schema => new Schema($query(new FieldDefinition('me', 'ID', [new Argument('f', 'Filter')]))), GqlCode::UnknownType, 'Type "Filter" referenced by field Query.me (f) is not defined'];
-        yield 'unknown interface' => [static fn(): Schema => new Schema($query(new FieldDefinition('u', new ObjectType('User', [$id()], interfaces: ['Node'])))), GqlCode::UnknownType, 'Type "Node" referenced by interface of User'];
-        yield 'unknown union member' => [static fn(): Schema => new Schema($query(new FieldDefinition('r', new UnionType('R', ['Ghost'])))), GqlCode::UnknownType, 'Type "Ghost" referenced by member of R'];
-        yield 'unknown input field type' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('f', new InputObjectType('F', [new Argument('x', 'Ghost')]))]))), GqlCode::UnknownType, 'referenced by input F (x)'];
+        yield 'unknown reference' => [static fn(): Schema => new Schema($query(new FieldDefinition('me', 'User'))), GqlCode::UnknownType, 'Type "User" referenced by "Query.me" is not defined in the schema.'];
+        yield 'unknown argument type' => [static fn(): Schema => new Schema($query(new FieldDefinition('me', 'ID', [new Argument('f', 'Filter')]))), GqlCode::UnknownType, 'Type "Filter" referenced by "Query.me(f:)" is not defined'];
+        yield 'unknown interface' => [static fn(): Schema => new Schema($query(new FieldDefinition('u', new ObjectType('User', [$id()], interfaces: ['Node'])))), GqlCode::UnknownType, 'Type "Node" referenced by "User"'];
+        yield 'unknown union member' => [static fn(): Schema => new Schema($query(new FieldDefinition('r', new UnionType('R', ['Ghost'])))), GqlCode::UnknownType, 'Type "Ghost" referenced by "R"'];
+        yield 'unknown input field type' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('f', new InputObjectType('F', [new Argument('x', 'Ghost')]))]))), GqlCode::UnknownType, 'referenced by "F.x"'];
         yield 'two types one name' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', new ObjectType('User', [$id()])), new FieldDefinition('b', new ObjectType('User', [$id()])))), GqlCode::DuplicateType, 'Type "User" is defined more than once.'];
         yield 'invalid type name' => [static fn(): Schema => new Schema(new ObjectType('Bad-Name', [$id()])), GqlCode::InvalidTypeSystemName, 'Type name "Bad-Name"'];
         yield 'reserved type name' => [static fn(): Schema => new Schema(new ObjectType('__Query', [$id()])), GqlCode::ReservedTypeSystemName, 'Type name "__Query" is reserved'];
@@ -178,17 +178,17 @@ final class SchemaTest extends TestCase
         yield 'empty union' => [static fn(): Schema => new Schema($query(new FieldDefinition('r', new UnionType('R', [])))), GqlCode::EmptyType, 'Union "R" must define at least one member type.'];
         yield 'empty enum' => [static fn(): Schema => new Schema($query(new FieldDefinition('e', new EnumType('E', [])))), GqlCode::EmptyType, 'Enum "E" must define at least one value.'];
         yield 'empty input' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('f', new InputObjectType('F', []))]))), GqlCode::EmptyType, 'Input "F" must define at least one field.'];
-        yield 'input as output' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', new ListType(new InputObjectType('F', [new Argument('x', 'Int')]))))), GqlCode::NotAnOutputType, 'The type of field Query.a must be an output type; "F" is an input object.'];
-        yield 'input by name as output' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'F')), types: [new InputObjectType('F', [new Argument('x', 'Int')])]), GqlCode::NotAnOutputType, 'The type of field Query.a must be an output type'];
-        yield 'object as argument' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('u', new ListType(new ObjectType('User', [$id()])))]))), GqlCode::NotAnInputType, 'The type of argument Query.a(u:) must be an input type; "User" is'];
-        yield 'object by name in input field' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('f', new InputObjectType('F', [new Argument('u', 'User')]))]), new FieldDefinition('u', new ObjectType('User', [$id()])))), GqlCode::NotAnInputType, 'The type of input field F.u must be an input type'];
+        yield 'input as output' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', new ListType(new InputObjectType('F', [new Argument('x', 'Int')]))))), GqlCode::NotAnOutputType, 'The type of "Query.a" must be an output type; "F" is an input object.'];
+        yield 'input by name as output' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'F')), types: [new InputObjectType('F', [new Argument('x', 'Int')])]), GqlCode::NotAnOutputType, 'The type of "Query.a" must be an output type'];
+        yield 'object as argument' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('u', new ListType(new ObjectType('User', [$id()])))]))), GqlCode::NotAnInputType, 'The type of "Query.a(u:)" must be an input type; "User" is'];
+        yield 'object by name in input field' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('f', new InputObjectType('F', [new Argument('u', 'User')]))]), new FieldDefinition('u', new ObjectType('User', [$id()])))), GqlCode::NotAnInputType, 'The type of "F.u" must be an input type'];
         yield 'invalid argument name' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('1', 'Int')]))), GqlCode::InvalidTypeSystemName, 'Argument name "1"'];
         yield 'invalid input field name' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('f', new InputObjectType('F', [new Argument('__x', 'Int')]))]))), GqlCode::ReservedTypeSystemName, 'Input field name "__x"'];
-        yield 'repeated argument' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('x', 'Int'), new Argument('x', 'Int')]))), GqlCode::DuplicateMember, 'Argument "x" is defined more than once in field Query.a.'];
+        yield 'repeated argument' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', 'ID', [new Argument('x', 'Int'), new Argument('x', 'Int')]))), GqlCode::DuplicateMember, 'Argument "x" is defined more than once in "Query.a".'];
         yield 'union of interface' => [static fn(): Schema => new Schema($query(new FieldDefinition('r', new UnionType('R', ['Node'])), new FieldDefinition('n', new InterfaceType('Node', [$id()])))), GqlCode::InvalidUnionMember, 'Union "R" can only include object types; "Node" is not one.'];
-        yield 'repeated union member' => [static fn(): Schema => new Schema($query(new FieldDefinition('r', new UnionType('R', [new ObjectType('A', [$id()]), 'A'])))), GqlCode::DuplicateMember, 'Member "A" is defined more than once in union R.'];
+        yield 'repeated union member' => [static fn(): Schema => new Schema($query(new FieldDefinition('r', new UnionType('R', [new ObjectType('A', [$id()]), 'A'])))), GqlCode::DuplicateMember, 'Member "A" is defined more than once in "R".'];
         yield 'implements a non-interface' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', new ObjectType('A', [$id()], interfaces: ['B'])), new FieldDefinition('b', new ObjectType('B', [$id()])))), GqlCode::InvalidInterface, 'Type "A" can only implement interfaces; "B" is not one.'];
-        yield 'implements twice' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', new ObjectType('A', [$id()], interfaces: [new InterfaceType('N', [$id()]), 'N'])))), GqlCode::DuplicateMember, 'Interface "N" is defined more than once in type A.'];
+        yield 'implements twice' => [static fn(): Schema => new Schema($query(new FieldDefinition('a', new ObjectType('A', [$id()], interfaces: [new InterfaceType('N', [$id()]), 'N'])))), GqlCode::DuplicateMember, 'Interface "N" is defined more than once in "A".'];
         yield 'enum value name' => [static fn(): Schema => new Schema($query(new FieldDefinition('e', new EnumType('E', ['ok', 'not-ok'])))), GqlCode::InvalidTypeSystemName, 'Enum value name "not-ok"'];
         yield 'enum value true' => [static fn(): Schema => new Schema($query(new FieldDefinition('e', new EnumType('E', ['true'])))), GqlCode::ReservedTypeSystemName, 'Enum value name "true" is reserved'];
         yield 'enum value null' => [static fn(): Schema => new Schema($query(new FieldDefinition('e', new EnumType('E', ['null'])))), GqlCode::ReservedTypeSystemName, 'Enum value name "null" is reserved'];
@@ -214,11 +214,11 @@ final class SchemaTest extends TestCase
     {
         $node = new InterfaceType('Node', [new FieldDefinition('id', new NonNullType('ID'), [new Argument('format', 'String')])]);
 
-        yield 'missing field' => [$node, new ObjectType('User', [new FieldDefinition('name', 'String')], interfaces: ['Node']), 'Type "User" does not implement interface "Node": field id is missing.'];
-        yield 'wider type' => [$node, new ObjectType('User', [new FieldDefinition('id', 'ID', [new Argument('format', 'String')])], interfaces: ['Node']), 'field id returns ID, not ID! or a subtype of it.'];
-        yield 'missing argument' => [$node, new ObjectType('User', [new FieldDefinition('id', new NonNullType('ID'))], interfaces: ['Node']), 'field id must take argument format: String.'];
-        yield 'argument of another type' => [$node, new ObjectType('User', [new FieldDefinition('id', new NonNullType('ID'), [new Argument('format', 'Int')])], interfaces: ['Node']), 'field id must take argument format: String.'];
-        yield 'extra required argument' => [$node, new ObjectType('User', [new FieldDefinition('id', new NonNullType('ID'), [new Argument('format', 'String'), new Argument('locale', new NonNullType('String'))])], interfaces: ['Node']), 'field id adds the required argument locale.'];
+        yield 'missing field' => [$node, new ObjectType('User', [new FieldDefinition('name', 'String')], interfaces: ['Node']), 'Field "User.id" is missing, but interface "Node" defines it.'];
+        yield 'wider type' => [$node, new ObjectType('User', [new FieldDefinition('id', 'ID', [new Argument('format', 'String')])], interfaces: ['Node']), 'Field "User.id" returns "ID", not "ID!" or a subtype of it, as interface "Node" requires.'];
+        yield 'missing argument' => [$node, new ObjectType('User', [new FieldDefinition('id', new NonNullType('ID'))], interfaces: ['Node']), 'Argument "User.id(format:)" is missing, but interface "Node" defines it.'];
+        yield 'argument of another type' => [$node, new ObjectType('User', [new FieldDefinition('id', new NonNullType('ID'), [new Argument('format', 'Int')])], interfaces: ['Node']), 'Argument "User.id(format:)" takes "Int", not "String", as interface "Node" requires.'];
+        yield 'extra required argument' => [$node, new ObjectType('User', [new FieldDefinition('id', new NonNullType('ID'), [new Argument('format', 'String'), new Argument('locale', new NonNullType('String'))])], interfaces: ['Node']), 'Argument "User.id(locale:)" is required, but interface "Node" does not define it.'];
     }
 
     #[Test]

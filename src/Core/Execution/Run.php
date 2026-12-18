@@ -14,12 +14,14 @@ use KaririCode\GraphQL\Contract\Resolver;
 use KaririCode\GraphQL\Contract\Type;
 use KaririCode\GraphQL\Core\Definition\FieldDefinition;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
-use KaririCode\GraphQL\Exception\CoercionException;
 use KaririCode\GraphQL\Core\Language\Field;
 use KaririCode\GraphQL\Core\Schema\Schema;
 use KaririCode\GraphQL\Core\Type\ListType;
 use KaririCode\GraphQL\Core\Type\NonNullType;
+use KaririCode\GraphQL\Core\Type\Notation;
 use KaririCode\GraphQL\Core\Type\ObjectType;
+use KaririCode\GraphQL\Exception\InvalidOutputValueException;
+use KaririCode\GraphQL\Exception\NullForNonNullFieldException;
 use Throwable;
 
 // ── Execution: Run ───────────────────────────────────────────────────
@@ -80,18 +82,18 @@ final class Run
     public function execute(ObjectType $root): ExecutionResult
     {
         $fields = $this->collector->collect($root, $this->scope->operation->selectionSet);
-        /** @var mixed $data */
+        /** @var mixed $data Psalm reports a mixed assignment without it; the completed root selection set is any value until is_array() below (E-077). */
         $data = $this->scope->operation->type->isSerial()
             ? $this->serially(type: $root, fields: $fields, done: [])
             : $this->fields(type: $root, source: $this->scope->rootValue, fields: $fields, path: []);
 
         if ($data instanceof Pending) {
             $this->queue->drain();
-            /** @var mixed $data */
+            /** @var mixed $data Psalm reports a mixed assignment without it; a settled Pending holds any completed value (E-077). */
             $data = $data->isSettled() ? $data->outcome() : Bubble::Null;
         }
 
-        /** @var array<string, mixed>|null $response */
+        /** @var array<string, mixed>|null $response PHPStan and Psalm type is_array() as array<mixed, mixed>; the keys of a completed selection set are its response keys, strings (E-077). */
         $response = is_array($data) ? $data : null;
 
         return ExecutionResult::executed($response, $this->errors);
@@ -107,7 +109,7 @@ final class Run
         $pending = false;
 
         foreach ($fields as $key => $nodes) {
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; a completed field has any value (E-077). */
             $value = $this->field(parent: $type, source: $source, nodes: $nodes, path: [...$path, $key]);
 
             if ($value === Bubble::Null) {
@@ -147,7 +149,7 @@ final class Run
 
             return $this->serially(type: $type, fields: $fields, done: $done);
         };
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports a mixed assignment without it; a completed field has any value (E-077). */
         $value = $this->field(parent: $type, source: $this->scope->rootValue, nodes: $nodes, path: [$key]);
 
         return $value instanceof Pending ? $value->then($next) : $next($value);
@@ -212,7 +214,7 @@ final class Run
     private function guard(Type $type, Position $position, Closure $completion): mixed
     {
         try {
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; the completion of a field returns any value (E-077). */
             $value = $completion();
         } catch (Throwable $error) {
             return $this->fail(error: $error, type: $type, position: $position);
@@ -248,7 +250,7 @@ final class Run
             $type instanceof LeafType => $type->serialize($result),
             $type instanceof ObjectType => $this->completeObject(type: $type, position: $position, result: $result),
             $type instanceof AbstractType => $this->completeAbstract(type: $type, position: $position, result: $result),
-            default => throw CoercionException::invalidOutput("Field {$position->field()} has a type the executor cannot complete."),
+            default => throw InvalidOutputValueException::notCompletable(field: $position->field(), type: Notation::of($type)),
         };
     }
 
@@ -261,7 +263,7 @@ final class Run
     private function completeList(ListType $type, Position $position, mixed $result): mixed
     {
         if (!is_iterable($result)) {
-            throw CoercionException::invalidOutput("Expected an iterable for the list field {$position->field()}, got " . get_debug_type($result) . '.');
+            throw InvalidOutputValueException::notIterable(field: $position->field(), value: $result);
         }
 
         $itemType = $this->schema->resolve($type->ofType);
@@ -269,10 +271,10 @@ final class Run
         $pending = false;
         $index = 0;
 
-        /** @var mixed $item */
+        /** @var mixed $item Psalm reports a mixed assignment without it; the iterable a resolver returns yields any items (E-077). */
         foreach ($result as $item) {
             $at = $position->at($index++);
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; a completed list item has any value (E-077). */
             $value = $this->guard(type: $itemType, position: $at, completion: fn(): mixed => $this->complete(type: $itemType, position: $at, result: $item));
 
             if ($value === Bubble::Null) {
@@ -289,7 +291,7 @@ final class Run
     private function completeObject(ObjectType $type, Position $position, mixed $result): mixed
     {
         if ($type->isTypeOf !== null && ($type->isTypeOf)($result, $this->scope->context, $position->info) !== true) {
-            throw CoercionException::invalidOutput("Expected a value of type \"{$type->name}\" for the field {$position->field()}.");
+            throw InvalidOutputValueException::notOfObjectType(field: $position->field(), type: $type->name, value: $result);
         }
 
         return $this->fields(type: $type, source: $result, fields: $this->collector->subfields($type, $position->info->fields), path: $position->path);
@@ -297,12 +299,12 @@ final class Run
 
     private function completeAbstract(AbstractType $type, Position $position, mixed $result): mixed
     {
-        /** @var mixed $resolved */
+        /** @var mixed $resolved Psalm reports a mixed assignment without it; resolveType or isTypeOf may answer any value, checked below (E-077). */
         $resolved = $this->typeOf(type: $type, position: $position, result: $result);
         $object = is_string($resolved) ? $this->schema->type($resolved) : $resolved;
 
         if (!$object instanceof ObjectType || !$this->schema->isPossibleType($type, $object)) {
-            throw CoercionException::invalidOutput("Abstract type \"{$type->name}\" must resolve to one of its object types for the field {$position->field()}.");
+            throw InvalidOutputValueException::unresolvedAbstractType(field: $position->field(), type: Notation::of($type), value: $result);
         }
 
         return $this->completeObject(type: $object, position: $position, result: $result);
@@ -413,7 +415,7 @@ final class Run
 
     private static function present(mixed $value, Position $position): mixed
     {
-        return $value === null ? throw CoercionException::nullForNonNull($position->field()) : $value;
+        return $value === null ? throw NullForNonNullFieldException::nullReturned($position->field()) : $value;
     }
 
     /** The default resolver: an array key, an ArrayAccess offset or a public property of the field's name. */

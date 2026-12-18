@@ -14,7 +14,7 @@ use Throwable;
 /**
  * Lets a caller catch whatever this package throws with one type, while
  * each concrete exception also belongs to one kariricode/contract family
- * (Configuration, Validation or Runtime) through its kariricode/exception
+ * (Configuration, Validation or Protocol) through its kariricode/exception
  * base.
  *
  * Preconditions: none.

@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 GraphQL execution over a typed operation model, with request limits, DataLoader batching and masked errors.
 
@@ -32,6 +33,7 @@ parses text: a parser builds the operation as values.
 - [Limits](#limits)
 - [Architecture](#architecture)
 - [Errors](#errors)
+- [Upgrading from 5.x](#upgrading-from-5x)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
 - [Development](#development)
@@ -174,8 +176,11 @@ A field without a resolver reads the key of its name from an array or
 `ArrayAccess` source, or the public property of its name from an
 object; it never calls a method (ADR-001). An interface or union finds
 the object type of a value through `resolveType`, the possible types'
-`isTypeOf`, or a `__typename` key or property. The schema throws
-`SchemaException` for a rule it breaks.
+`isTypeOf`, or a `__typename` key or property. The schema throws a
+`SchemaException` for a rule it breaks. A custom scalar refuses a value with
+`InvalidInputValueException::notRepresentable()` from its parser and
+`InvalidOutputValueException::notRepresentable()` from its serializer
+([Errors](#errors)).
 
 ## Execution
 
@@ -270,54 +275,140 @@ ADRs in [docs/adr](docs/adr), the specification in
 
 ## Errors
 
-Every exception implements `GraphQLException` and carries a `GqlCode`;
-messages start with `[GQL_<code>]`.
+Every failure is a final class that implements `GraphQLException`, carries
+a `GqlCode` and is built only by its named constructors, one per rule
+(KaririCode Specification 4.8.1 §8.4, [ADR-009](docs/adr/ADR-009-one-class-per-failure.md)).
+Messages start with `[GQL_<code>]` and name what the schema defines; a value
+a client sent, such as a name in its document or an input value, stays out
+of the message and lives in the typed data of the failure (`$name`,
+`$value`, `$path`). A `catch` of `SchemaException`,
+`InvalidOperationException` or `CoercionException` takes every failure of
+its block, and the three coercion failures are `ClientSafe`: the response
+error carries their client message, worded as graphql-js words it.
 
-| Class | Family | Codes |
-|---|---|---|
-| `SchemaException` | Configuration | 2601–2612: names, duplicate or unknown types, members, empty types, input and output types, union members, interfaces, implementations, nested non-null |
-| `InvalidOperationException` | Validation | 2630 name syntax, 2631 empty selection set, 2632 location |
-| `CoercionException` (ClientSafe) | Validation | 2640 invalid input, 2641 invalid output, 2642 null for a non-null field |
-| `ExecutionException` | Runtime | 2650 a batch function returned no array |
-| `UnsupportedRequestException` | Validation | 2680 a request the normalizer does not claim |
-| `ConfigurationException` | Configuration | 2690 a setting out of range |
+| Code | Class | Interface | Family | Named constructors |
+|---|---|---|---|---|
+| 2601 | `InvalidTypeSystemNameException` | `SchemaException` | Configuration | `notAName()` |
+| 2602 | `ReservedTypeSystemNameException` | `SchemaException` | Configuration | `introspectionPrefix()`, `literalEnumValue()` |
+| 2603 | `DuplicateTypeException` | `SchemaException` | Configuration | `definedTwice()` |
+| 2604 | `UnknownTypeException` | `SchemaException` | Configuration | `referencedBy()`, `notInSchema()` |
+| 2605 | `DuplicateMemberException` | `SchemaException` | Configuration | `of()` |
+| 2606 | `EmptyTypeException` | `SchemaException` | Configuration | `of()` |
+| 2607 | `NotAnOutputTypeException` | `SchemaException` | Configuration | `at()` |
+| 2608 | `NotAnInputTypeException` | `SchemaException` | Configuration | `at()` |
+| 2609 | `InvalidUnionMemberException` | `SchemaException` | Configuration | `notAnObject()` |
+| 2610 | `InvalidInterfaceException` | `SchemaException` | Configuration | `notAnInterface()` |
+| 2611 | `InvalidImplementationException` | `SchemaException` | Configuration | `fieldMissing()`, `fieldTypeMismatch()`, `argumentMissing()`, `argumentTypeMismatch()`, `requiredArgumentAdded()` |
+| 2612 | `NestedNonNullException` | `SchemaException` | Configuration | `wrapped()` |
+| 2630 | `InvalidDocumentNameException` | `InvalidOperationException` | Protocol | `notAName()` |
+| 2631 | `EmptySelectionSetException` | `InvalidOperationException` | Protocol | `ofOperation()`, `ofInlineFragment()`, `ofField()` |
+| 2632 | `InvalidLocationException` | `InvalidOperationException` | Configuration | `belowOne()` |
+| 2640 | `InvalidInputValueException` | `CoercionException` | Validation | `variableNotProvided()`, `variableInvalid()`, `argumentNotProvided()`, `argumentInvalid()`, `argumentNull()`, `nullForNonNull()`, `notAnEnumLiteral()`, `unexpectedEnumLiteral()`, `notAnInputType()`, `notAnObject()`, `undefinedField()`, `fieldNotProvided()`, `fieldNull()`, `notParsed()`, `notAnInteger()`, `outside32Bits()`, `notAFloat()`, `notAString()`, `notABoolean()`, `notRepresentable()`, `notAnEnumValue()` |
+| 2641 | `InvalidOutputValueException` | `CoercionException` | Configuration | `notCompletable()`, `notIterable()`, `notOfObjectType()`, `unresolvedAbstractType()`, `notAnInteger()`, `outside32Bits()`, `notAFloat()`, `notAString()`, `notABoolean()`, `notRepresentable()`, `notAnEnumValue()` |
+| 2642 | `NullForNonNullFieldException` | `CoercionException` | Configuration | `nullReturned()` |
+| 2650 | `InvalidBatchResultException` | — | Configuration | `notAnArray()` |
+| 2680 | `UnsupportedRequestException` | — | Configuration | `notAGraphQLRequest()` |
+| 2690 | `InvalidSettingException` | — | Configuration | `maxBatchSizeBelowOne()`, `maxDepthBelowOne()`, `maxFieldsBelowOne()` |
+
+```php
+// illustrative — $query, $types and $logger are your application's
+use KaririCode\GraphQL\Core\Schema\Schema;
+use KaririCode\GraphQL\Exception\InvalidInputValueException;
+use KaririCode\GraphQL\Exception\SchemaException;
+
+try {
+    $schema = new Schema(query: $query, types: $types);
+} catch (SchemaException $e) {
+    $logger->critical($e->getMessage(), ['code' => $e->errorCode->value]);   // [GQL_2604] Type "Usr" referenced by "Query.user" is not defined in the schema.
+}
+
+// a custom scalar refuses a value as the built-in ones do
+$parser = static fn (mixed $value): \DateTimeImmutable => is_string($value) && ($date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value)) !== false
+    ? $date
+    : throw InvalidInputValueException::notRepresentable(value: $value, type: 'Date');   // the client reads: Date cannot represent value: "2026-13-01"
+```
+
+## Upgrading from 5.x
+
+6.0.0 gives each failure its own final class (ADR-009). The codes, the
+prefix and the block keep their values; the responses of the built-in
+scalars, enums and the executor keep their 5.x wording.
+
+| 5.x | 6.0 |
+|---|---|
+| `SchemaException::invalidName($kind, $name)` | `InvalidTypeSystemNameException::notAName(SchemaElement $element, $name)` |
+| `SchemaException::reservedName($kind, $name)` | `ReservedTypeSystemNameException::introspectionPrefix($element, $name)`, `literalEnumValue($name)` |
+| `SchemaException::duplicateType($name)` | `DuplicateTypeException::definedTwice($typeName)` |
+| `SchemaException::unknownType($name, $where)` | `UnknownTypeException::referencedBy($typeName, $coordinate)`, `notInSchema($typeName)` |
+| `SchemaException::duplicateMember($kind, $owner, $name)` | `DuplicateMemberException::of(SchemaElement $element, $owner, $name)` |
+| `SchemaException::emptyType($kind, $name)` | `EmptyTypeException::of(SchemaElement $element, $typeName)` |
+| `SchemaException::notAnOutputType($where, $type)`, `notAnInputType()` | `NotAnOutputTypeException::at($coordinate, $typeName)`, `NotAnInputTypeException::at()` |
+| `SchemaException::invalidUnionMember()`, `invalidInterface()`, `nestedNonNull()` | `InvalidUnionMemberException::notAnObject()`, `InvalidInterfaceException::notAnInterface()`, `NestedNonNullException::wrapped()` |
+| `SchemaException::invalidImplementation($type, $interface, $reason)` | `InvalidImplementationException::fieldMissing()`, `fieldTypeMismatch()`, `argumentMissing()`, `argumentTypeMismatch()`, `requiredArgumentAdded()` |
+| `InvalidOperationException::invalidName($kind, $name)` | `InvalidDocumentNameException::notAName(DocumentElement $element, $name)` |
+| `InvalidOperationException::emptySelectionSet($where)` | `EmptySelectionSetException::ofOperation()`, `ofInlineFragment()`, `ofField($field)` |
+| `InvalidOperationException::invalidLocation($line, $column)` | `InvalidLocationException::belowOne($line, $column)` |
+| `CoercionException::invalidInput($reason)` | one of the 21 rules of `InvalidInputValueException`; a custom scalar throws `notRepresentable($value, $type)` |
+| `CoercionException::invalidOutput($reason)` | one of the 11 rules of `InvalidOutputValueException`; a custom scalar throws `notRepresentable($value, $type)` |
+| `CoercionException::nullForNonNull($field)` | `NullForNonNullFieldException::nullReturned($field)` |
+| `ExecutionException::invalidBatchResult($type)` | `InvalidBatchResultException::notAnArray($type)` |
+| `ConfigurationException::invalidSetting($component, $reason)` | `InvalidSettingException::maxBatchSizeBelowOne($value)`, `maxDepthBelowOne()`, `maxFieldsBelowOne()` |
+| `Name::check(string $kind, $name)` | `Name::check(DocumentElement $element, $name)` |
+| `Members::index($members, 'type User')` | `Members::index($members, 'User')` |
+
+- `SchemaException`, `InvalidOperationException` and `CoercionException` are
+  interfaces now: a `catch` of them keeps working; `new` and their named
+  constructors are gone.
+- Five codes moved to the family of who fixes them: GQL_2630 and 2631 are
+  `Protocol` (the client's document is malformed); GQL_2632, 2641, 2642, 2650
+  and 2680 are `Configuration` (the parser, a resolver, a batch function or
+  the caller of the normalizer). A handler that mapped the family of a
+  failure to an answer answers them differently.
+- The messages of the type system name schema coordinates
+  (`"Query.user(id:)"`), and a message about the operation document no
+  longer quotes the name the client sent.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | GQL 2600–2699 |
 
 ## Compatibility
 
-The 69 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). The 6 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 89 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8 §32.3). The 6 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
-The gates of KaririCode Specification 4.6.0 §29.1 run through
+The gates of KaririCode Specification 4.8.1 §29.1 run through
 KaririCode Devkit (`composer check`, `composer security`; CI also runs
 `kcode spec:check`, `kcode perf:audit` and `kcode docs:examples:run`); the
 measured results are in
-[docs/quality/QD-V460-COMPLIANCE.md](docs/quality/QD-V460-COMPLIANCE.md),
-and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run them.
+[docs/quality/QD-V480-COMPLIANCE.md](docs/quality/QD-V480-COMPLIANCE.md),
+and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run them. The
+instruction lanes `graphql-query` and `graphql-input` keep the speed of
+execution and of input coercion within 1% of their baseline (§13.4,
+[ADR-010](docs/adr/ADR-010-instruction-lanes.md)).
 
 ```bash
 composer install     # the runtime dependencies, from composer.lock
-kcode init           # KaririCode Devkit 1.8.0: the toolchain pinned in devkit.php, into .kcode/
+kcode init           # KaririCode Devkit 1.9.0: the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
+composer perf-cachegrind  # instruction counts of the lanes graphql-query and graphql-input (§13.4; needs Valgrind)
 ```
 
 ## Documentation
 
-- [SPEC-001: KaririCode\GraphQL 4.0](docs/spec/SPEC-001-graphql-architecture.md)
-- [Architecture decision records](docs/adr) (8)
+- [SPEC-001: KaririCode\GraphQL 6.0](docs/spec/SPEC-001-graphql-architecture.md)
+- [Architecture decision records](docs/adr) (10)
+- [QD-V480-COMPLIANCE: kariricode/graphql](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/graphql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/graphql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
 - [KaririCode\GraphQL — Documentation](docs/README.md)

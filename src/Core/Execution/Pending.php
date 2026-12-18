@@ -61,7 +61,6 @@ final class Pending
         $waiting = 0;
         $settledValues = [];
 
-        /** @var mixed $value */
         foreach ($values as $key => $value) {
             if (!$value instanceof self) {
                 continue;

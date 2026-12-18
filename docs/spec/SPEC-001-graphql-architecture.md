@@ -1,8 +1,8 @@
-# SPEC-001: KaririCode\GraphQL 4.0
+# SPEC-001: KaririCode\GraphQL 6.0
 
-- **Version:** 4.0.0
-- **Standards:** KaririCode Specification V4.3.3; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; GraphQL October 2021
-- **Error code block:** GQL 2600–2699 (ADR-004)
+- **Version:** 6.0.0
+- **Standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; GraphQL October 2021
+- **Error code block:** GQL 2600–2699 (ADR-004, ADR-009)
 
 ## 1. Purpose
 
@@ -29,10 +29,11 @@ src/
 │   ├── Type/      ScalarType, EnumType, ObjectType, InterfaceType, UnionType, InputObjectType, ListType, NonNullType;
 │   │              Scalars, Members, Notation
 │   └── Validation/ OperationValidator, LimitChecker, SelectionValidator, ValueValidator, VariableValidator, MergeChecker,
-├── Enum/          OperationType, ScalarTypeName
-├── Exception/     GqlCode, the marker GraphQLException and six final exceptions
+│                  Duplicates, Context, VariableUsage
+├── Enum/          OperationType, ScalarTypeName, SchemaElement, DocumentElement
+├── Exception/     GqlCode, the marker GraphQLException, the interfaces SchemaException, InvalidOperationException and
+│                  CoercionException, and 21 final exceptions, one per code (ADR-009)
 └── Integration/   GraphQLNormalizer
-                   Duplicates, Context, VariableUsage
 ```
 
 ## 3. Contracts
@@ -118,6 +119,17 @@ converts without loss (an integral float, an integer string, a boolean
 for Int), inputs only their own kind (an integral float for Int, an
 integer for ID).
 
+A refused input is an `InvalidInputValueException` built where its rule
+breaks: a value inside a variable or literal names the printed value and,
+inside a variable, its path (`1.5 at "input.size"; …`); a variable or an
+argument wraps it as its previous exception (`Variable "$id" got invalid
+value …`). Its client message keeps the graphql-js wording; its
+`getMessage()` names the rule without the value, which stays in `$value`
+(ADR-009). A refused result is an `InvalidOutputValueException`, which names
+the type of the value, never the value. A custom scalar throws
+`notRepresentable()` of either class, or any exception: one that is not
+`ClientSafe` reaches the client as `Expected type "<scalar>".`.
+
 ## 8. Errors in Responses
 
 | `extensions.code` | Source |
@@ -132,18 +144,33 @@ Responses: `errors` first when present, then `data` when executed.
 
 ## 9. Exceptions
 
-| Code | Class | Family | Meaning |
-|---|---|---|---|
-| 2601–2612 | SchemaException | Configuration | type system rules (§4) |
-| 2630 | InvalidOperationException | Validation | a name outside the syntax |
-| 2631 | InvalidOperationException | Validation | an empty selection set |
-| 2632 | InvalidOperationException | Validation | a location before 1:1 |
-| 2640 | CoercionException | Validation, ClientSafe | an input value its type rejects |
-| 2641 | CoercionException | Validation, ClientSafe | a result its type cannot serialize |
-| 2642 | CoercionException | Validation, ClientSafe | null for a non-null field |
-| 2650 | ExecutionException | Runtime | a batch function returned no array |
-| 2680 | UnsupportedRequestException | Validation | a request the normalizer does not claim |
-| 2690 | ConfigurationException | Configuration | a setting out of range |
+One final class per code, built only by its named constructors, which take
+no text (Specification 4.8.1 §8.4, ADR-009). The family follows who fixes
+the failure.
+
+| Code | Class | Interface | Family | Meaning |
+|---|---|---|---|---|
+| 2601 | InvalidTypeSystemNameException | SchemaException | Configuration | a name of the schema outside the syntax |
+| 2602 | ReservedTypeSystemNameException | SchemaException | Configuration | a name starting with "__", an enum value true, false or null |
+| 2603 | DuplicateTypeException | SchemaException | Configuration | two types of one name |
+| 2604 | UnknownTypeException | SchemaException | Configuration | a reference to a type the schema lacks |
+| 2605 | DuplicateMemberException | SchemaException | Configuration | a field, argument, value, member or interface given twice |
+| 2606 | EmptyTypeException | SchemaException | Configuration | a type without fields, members or values |
+| 2607 | NotAnOutputTypeException | SchemaException | Configuration | a field of an input type |
+| 2608 | NotAnInputTypeException | SchemaException | Configuration | an argument or input field of an output type |
+| 2609 | InvalidUnionMemberException | SchemaException | Configuration | a union member that is no object type |
+| 2610 | InvalidInterfaceException | SchemaException | Configuration | an implemented type that is no interface |
+| 2611 | InvalidImplementationException | SchemaException | Configuration | an interface implemented against §3.6.1 |
+| 2612 | NestedNonNullException | SchemaException | Configuration | a non-null type around a non-null type |
+| 2630 | InvalidDocumentNameException | InvalidOperationException | Protocol | a name of the document outside the syntax |
+| 2631 | EmptySelectionSetException | InvalidOperationException | Protocol | an empty selection set |
+| 2632 | InvalidLocationException | InvalidOperationException | Configuration | a location before 1:1 |
+| 2640 | InvalidInputValueException | CoercionException (ClientSafe) | Validation | an input value its type rejects |
+| 2641 | InvalidOutputValueException | CoercionException (ClientSafe) | Configuration | a result its type cannot serialize |
+| 2642 | NullForNonNullFieldException | CoercionException (ClientSafe) | Configuration | null for a non-null field |
+| 2650 | InvalidBatchResultException | — | Configuration | a batch function returned no array |
+| 2680 | UnsupportedRequestException | — | Configuration | a request the normalizer does not claim |
+| 2690 | InvalidSettingException | — | Configuration | a setting below 1 |
 
 ## 10. DataLoader and the Queue
 
@@ -153,7 +180,7 @@ Deferred of the loader to run fetches every queued key, in chunks of
 `dispatch()`, `pending()`. Keys follow PHP array keys. The executor's
 queue is per execution; `Pending` reactions are queue jobs (ADR-006).
 
-## 11. ARFA 1.3 and Spec V4.3.3
+## 11. ARFA 1.3 and Specification 4.8.1
 
 | Rule | How |
 |---|---|
@@ -161,8 +188,10 @@ queue is per execution; `Pending` reactions are queue jobs (ADR-006).
 | P2 flow | validate → coerce → resolve → complete; Deferred values compose through Pending |
 | P4 protocol agnosticism | no parser, no HTTP in the engine; the router through `Integration\` only |
 | P5 observability | coded exceptions; every field error reaches `onError` with its path |
-| E-003 pure enums | OperationType, ScalarTypeName, Undefined and Bubble are pure; GqlCode is backed for `getCode()` |
-| §13, §17, §29, §30, §32 | checked by the conformance suite and the gates (ADR-003) |
+| E-003 pure enums | OperationType, ScalarTypeName, SchemaElement, DocumentElement, Undefined and Bubble are pure; GqlCode is backed for `getCode()` |
+| §8.4, E-047, E-073 to E-076 | one final class per code, named constructors without text, typed data for client input (ADR-009) |
+| §13.4, E-078 | instruction lanes `graphql-query` and `graphql-input` within 1% of their baseline (ADR-010) |
+| §13, §17, §19.8, §29, §30, §32 | checked by the conformance suite and the gates (ADR-003) |
 
 ## 12. File Inventory
 
@@ -171,16 +200,16 @@ queue is per execution; `Pending` reactions are queue jobs (ADR-006).
 | src/Contract | 9 |
 | src/Core/DataLoader | 1 |
 | src/Core/Definition | 4 |
-| src/Enum | 2 |
+| src/Enum | 4 |
 | src/Core/Error | 2 |
-| src/Exception | 8 |
+| src/Exception | 26 |
 | src/Core/Execution | 14 |
 | src/Integration | 1 |
 | src/Core/Language | 10 |
 | src/Core/Schema | 4 |
 | src/Core/Type | 11 |
 | src/Core/Validation | 9 |
-| tests/Unit | 21 |
+| tests/Unit | 19 |
 | tests/Integration | 1 |
-| tests/Conformance | 2 |
+| tests/Conformance | 6 |
 | tests/Support | 2 |

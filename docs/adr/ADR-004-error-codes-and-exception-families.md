@@ -83,3 +83,15 @@ application (ADR-005).
 - KaririCode Specification V4.3.3 §8.4; ARFA 1.3 E-003, P5.
 - GraphQL October 2021 §7.1.2 (errors).
 - ADR-005.
+
+## Amendment — 6.0.0 (2026-12-18)
+
+ADR-009 replaces the six classes of this record with one final class per
+code. `SchemaException`, `InvalidOperationException` and `CoercionException`
+become the interfaces of their blocks, `ExecutionException` and
+`ConfigurationException` become `InvalidBatchResultException` and
+`InvalidSettingException`, and five codes move to the family of who fixes
+them: a name or an empty selection set of the document is `Protocol`; a
+source location, a resolved value, a null for a non-null field, a batch
+function and a request the normalizer did not claim are `Configuration`.
+The block, the prefix and every code keep their values.

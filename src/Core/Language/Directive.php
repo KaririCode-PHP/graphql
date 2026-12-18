@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Language;
 
+use KaririCode\GraphQL\Enum\DocumentElement;
+
 // ── Language: Directive ──────────────────────────────────────────────
 // A directive on a field or inline fragment, such as @skip(if: $x).
 // ─────────────────────────────────────────────────────────────────────
@@ -36,10 +38,10 @@ final readonly class Directive
         public string $name,
         public array $arguments = [],
     ) {
-        Name::check('directive', $name);
+        Name::check(DocumentElement::Directive, $name);
 
         foreach (array_keys($arguments) as $argument) {
-            Name::check('argument', $argument);
+            Name::check(DocumentElement::Argument, $argument);
         }
     }
 }

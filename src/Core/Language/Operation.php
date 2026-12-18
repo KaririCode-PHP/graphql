@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Language;
 
+use KaririCode\GraphQL\Enum\DocumentElement;
 use KaririCode\GraphQL\Enum\OperationType;
-use KaririCode\GraphQL\Exception\InvalidOperationException;
+use KaririCode\GraphQL\Exception\EmptySelectionSetException;
 
 // ── Language: Operation ──────────────────────────────────────────────
 // What the executor runs: a typed operation, built by a parser.
@@ -54,11 +55,11 @@ final readonly class Operation
         public array $variables = [],
     ) {
         if ($selectionSet === []) {
-            throw InvalidOperationException::emptySelectionSet('the operation');
+            throw EmptySelectionSetException::ofOperation();
         }
 
         if ($name !== null) {
-            Name::check('operation', $name);
+            Name::check(DocumentElement::Operation, $name);
         }
     }
 }

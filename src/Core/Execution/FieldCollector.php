@@ -129,11 +129,11 @@ final readonly class FieldCollector
 
     private function condition(Directive $directive): bool
     {
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports a mixed assignment without it; the if argument of @skip and @include is any literal, checked below (E-077). */
         $value = $directive->arguments['if'] ?? false;
 
         if ($value instanceof Variable) {
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports a mixed assignment without it; a variable holds any coerced value, checked below (E-077). */
             $value = $this->variables[$value->name] ?? false;
         }
 

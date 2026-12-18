@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Language;
 
+use KaririCode\GraphQL\Enum\DocumentElement;
+
 // ── Language: Variable ───────────────────────────────────────────────
 // A reference to a variable inside an argument value: $name.
 // ─────────────────────────────────────────────────────────────────────
@@ -33,6 +35,6 @@ final readonly class Variable
     public function __construct(
         public string $name,
     ) {
-        Name::check('variable', $name);
+        Name::check(DocumentElement::Variable, $name);
     }
 }

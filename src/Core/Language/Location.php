@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Language;
 
-use KaririCode\GraphQL\Exception\InvalidOperationException;
+use KaririCode\GraphQL\Exception\InvalidLocationException;
 
 // ── Language: Location ───────────────────────────────────────────────
 // A line and column in the source document, both from 1.
@@ -37,7 +37,7 @@ final readonly class Location
         public int $column,
     ) {
         if ($line < 1 || $column < 1) {
-            throw InvalidOperationException::invalidLocation($line, $column);
+            throw InvalidLocationException::belowOne(line: $line, column: $column);
         }
     }
 }

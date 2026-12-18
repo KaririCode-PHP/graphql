@@ -77,3 +77,12 @@ some engines do, can leak data the client did not select.
 - OWASP ASVS 5.0 V16.5.1; CWE-209.
 - GraphQL October 2021 §6.4.4 (handling field errors) and §7.1.2 (errors).
 - ADR-004.
+
+## Amendment — 6.0.0 (2026-12-18)
+
+`CoercionException` is now the interface of three final classes (ADR-009),
+each `ClientSafe`. The client message of an input failure keeps the
+graphql-js wording and prints the value the client sent; its `getMessage()`
+states the rule without the value, which stays in `$value` (E-047), so the
+logs `onError` feeds keep no input of a client. Output failures name the
+type of a value, never the value, in both messages.

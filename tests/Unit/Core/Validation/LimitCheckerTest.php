@@ -6,7 +6,7 @@ namespace KaririCode\GraphQL\Tests\Unit\Core\Validation;
 
 use KaririCode\GraphQL\Enum\OperationType;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
-use KaririCode\GraphQL\Exception\ConfigurationException;
+use KaririCode\GraphQL\Exception\InvalidSettingException;
 use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
 use KaririCode\GraphQL\Core\Language\Field;
 use KaririCode\GraphQL\Core\Language\InlineFragment;
@@ -29,12 +29,13 @@ final class LimitCheckerTest extends TestCase
     #[Test]
     public function limitsBelowOneAreRejected(): void
     {
-        foreach ([[0, 10, 'maxDepth must be at least 1'], [10, 0, 'maxFields must be at least 1']] as [$depth, $fields, $message]) {
+        foreach ([[0, 10, 'maxDepth must be at least 1', 0], [10, -2, 'maxFields must be at least 1', -2]] as [$depth, $fields, $message, $refused]) {
             try {
                 new ExecutionLimits(maxDepth: $depth, maxFields: $fields);
-                self::fail('expected a ConfigurationException');
-            } catch (ConfigurationException $error) {
+                self::fail('expected an InvalidSettingException');
+            } catch (InvalidSettingException $error) {
                 self::assertStringContainsString($message, $error->getMessage());
+                self::assertSame($refused, $error->value);
             }
         }
 

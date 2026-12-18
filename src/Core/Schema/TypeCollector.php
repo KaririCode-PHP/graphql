@@ -9,7 +9,8 @@ use KaririCode\GraphQL\Contract\Type;
 use KaririCode\GraphQL\Core\Definition\Argument;
 use KaririCode\GraphQL\Core\Definition\FieldDefinition;
 use KaririCode\GraphQL\Enum\ScalarTypeName;
-use KaririCode\GraphQL\Exception\SchemaException;
+use KaririCode\GraphQL\Exception\DuplicateTypeException;
+use KaririCode\GraphQL\Exception\UnknownTypeException;
 use KaririCode\GraphQL\Core\Type\InputObjectType;
 use KaririCode\GraphQL\Core\Type\InterfaceType;
 use KaririCode\GraphQL\Core\Type\ListType;
@@ -46,7 +47,7 @@ final class TypeCollector
     /** @var array<string, NamedType> */
     private array $types = [];
 
-    /** @var list<array{string, string}> names referenced, with where */
+    /** @var list<array{string, string}> names referenced, with the schema coordinate that references each */
     private array $references = [];
 
     /**
@@ -66,9 +67,9 @@ final class TypeCollector
             $this->types[$scalar->name] ??= $scalar->type();
         }
 
-        foreach ($this->references as [$name, $where]) {
+        foreach ($this->references as [$name, $coordinate]) {
             if (!array_key_exists($name, $this->types)) {
-                throw SchemaException::unknownType($name, $where);
+                throw UnknownTypeException::referencedBy(typeName: $name, coordinate: $coordinate);
             }
         }
 
@@ -81,7 +82,7 @@ final class TypeCollector
 
         if ($known !== null) {
             if ($known !== $type) {
-                throw SchemaException::duplicateType($type->name);
+                throw DuplicateTypeException::definedTwice($type->name);
             }
 
             return;
@@ -94,15 +95,17 @@ final class TypeCollector
         }
 
         if ($type instanceof ObjectType) {
-            $this->references(kind: 'interface', owner: $type->name, types: $type->interfaces);
+            $this->references(owner: $type->name, types: $type->interfaces);
         }
 
         if ($type instanceof UnionType) {
-            $this->references(kind: 'member', owner: $type->name, types: $type->types);
+            $this->references(owner: $type->name, types: $type->types);
         }
 
         if ($type instanceof InputObjectType) {
-            $this->arguments("input {$type->name}", $type->fields);
+            foreach ($type->fields as $field) {
+                $this->reference($field->type, "{$type->name}.{$field->name}");
+            }
         }
     }
 
@@ -110,35 +113,41 @@ final class TypeCollector
     private function fields(string $owner, array $fields): void
     {
         foreach ($fields as $field) {
-            $this->reference($field->type, "field {$owner}.{$field->name}");
-            $this->arguments("field {$owner}.{$field->name}", $field->arguments);
+            $this->reference($field->type, "{$owner}.{$field->name}");
+            $this->arguments("{$owner}.{$field->name}", $field->arguments);
         }
     }
 
     /** @param list<Argument> $arguments */
-    private function arguments(string $owner, array $arguments): void
+    private function arguments(string $field, array $arguments): void
     {
         foreach ($arguments as $argument) {
-            $this->reference($argument->type, "{$owner} ({$argument->name})");
+            $this->reference($argument->type, "{$field}({$argument->name}:)");
         }
     }
 
-    /** @param list<NamedType|string> $types */
-    private function references(string $kind, string $owner, array $types): void
+    /**
+     * The interfaces of an object type or the members of a union, which
+     * have no coordinate of their own: the type that names them stands
+     * for the reference.
+     *
+     * @param list<NamedType|string> $types
+     */
+    private function references(string $owner, array $types): void
     {
         foreach ($types as $type) {
-            $this->reference($type, "{$kind} of {$owner}");
+            $this->reference($type, $owner);
         }
     }
 
-    private function reference(Type|string $type, string $where): void
+    private function reference(Type|string $type, string $coordinate): void
     {
         while ($type instanceof ListType || $type instanceof NonNullType) {
             $type = $type->ofType;
         }
 
         if (is_string($type)) {
-            $this->references[] = [$type, $where];
+            $this->references[] = [$type, $coordinate];
         } elseif ($type instanceof NamedType) {
             $this->add($type);
         }

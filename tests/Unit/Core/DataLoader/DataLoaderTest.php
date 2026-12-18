@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\GraphQL\Tests\Unit\Core\DataLoader;
 
 use KaririCode\GraphQL\Core\DataLoader\DataLoader;
-use KaririCode\GraphQL\Exception\ConfigurationException;
-use KaririCode\GraphQL\Exception\ExecutionException;
 use KaririCode\GraphQL\Exception\GqlCode;
+use KaririCode\GraphQL\Exception\InvalidBatchResultException;
+use KaririCode\GraphQL\Exception\InvalidSettingException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -141,10 +141,11 @@ final class DataLoaderTest extends TestCase
 
         try {
             $loader->load(1)->run();
-            self::fail('expected an ExecutionException');
-        } catch (ExecutionException $error) {
+            self::fail('expected an InvalidBatchResultException');
+        } catch (InvalidBatchResultException $error) {
             self::assertSame(GqlCode::InvalidBatchResult, $error->errorCode);
             self::assertStringContainsString('returned string', $error->getMessage());
+            self::assertSame('string', $error->type);
         }
     }
 
@@ -216,7 +217,7 @@ final class DataLoaderTest extends TestCase
     #[Test]
     public function aBatchSizeBelowOneIsRejected(): void
     {
-        $this->expectException(ConfigurationException::class);
+        $this->expectException(InvalidSettingException::class);
         $this->expectExceptionMessage('[GQL_2690] Invalid DataLoader setting: maxBatchSize must be at least 1.');
 
         $this->loader(maxBatchSize: 0);

@@ -2,7 +2,7 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification V4.3.3 §20–§24 and §32.
+Specification 4.8.1 §20–§24 and §32.
 
 ## Reporting a vulnerability
 
@@ -14,8 +14,8 @@ vulnerabilities. The fix timeline is agreed per report.
 
 | Version | Status |
 |---|---|
-| 5.x | Supported |
-| < 5.0 | Not supported |
+| 6.x | Supported |
+| < 6.0 | Not supported |
 
 ## Threat Model
 
@@ -41,6 +41,7 @@ client ─► parser ─► Operation ─► OperationValidator ─► ValueCoer
 | Deep or wide operations exhausting the server | `ExecutionLimits` bounds nesting depth and the number of field selections; checked before any resolver, and the measurement stops at the limits | List sizes are the resolvers' to bound (a `first` argument); the parser must bound the text it reads | V4.3.1 |
 | Schema discovery | No introspection (`__schema`, `__type` fail validation) | `__typename` is answered; field names appear in validation messages for fields the client wrote | V4.3.2 |
 | Internal detail in error messages | Exceptions that are not `ClientSafe` become "Internal server error."; output coercion errors name the type of a value, never the value; validation messages quote only what the client sent, cut at 64 characters | A `ClientSafe` message is the application's responsibility | V16.5.1 |
+| Client input in logs | The `getMessage()` of every failure names what the schema defines; a value the client sent (a name in its document, a variable or argument value) is typed data of the failure (`$name`, `$value`), never text of the message, so `onError` and the logs it feeds keep no input of a client; only the client message of a coercion failure prints the value, back to the client that sent it (E-047, ADR-009) | A handler that logs `$value`, or the client message, logs the input | V16.2.5, V16.3 |
 | Data the client did not select | Results are completed field by field from the selection set; a resolver that returns more is cut to what was asked | Resolvers decide what each field may read; authorization is theirs | V8 |
 | Unchecked input reaching resolvers | Variables and arguments are coerced to their declared types before resolvers run: unknown input fields, wrong scalars, nulls in non-null positions are rejected; custom scalar parse failures are masked | Business rules on values (ranges, ownership) stay with the resolvers | V2.2 |
 | Mutations triggered across sites | `GraphQLNormalizer` claims a mutation only from POST | Content-type and CSRF checks for POST belong to the HTTP layer | V3.5 |
@@ -57,6 +58,7 @@ Level 2 is the target. The controls above map to these tests:
 | No introspection | `OperationValidatorTest::selectionErrorsAreReported` (introspection cases) |
 | Masked resolver errors, reported to onError | `ExecutorTest::aFieldErrorBecomesNullWithAnErrorAtItsPath`, `aClientSafeExceptionShowsItsOwnMessageAndExtensions` |
 | Output errors carry no values | `ScalarsTest::serializeRejectsWhatWouldLoseInformation` |
+| No client input in messages | `NamedConstructorsTest::aRefusedValueStaysOutOfEveryMessage`, `LanguageTest::aModelNoDocumentCanProduceIsRejected` |
 | Only selected fields reach the response | `ExecutorTest::fieldsResolveInDocumentOrderWithAliases`, `BlogApiTest` |
 | Input coerced before resolvers | `ValueCoercerTest`, `OperationValidatorTest::literalArgumentValuesAreCheckedAgainstTheirTypes` |
 | Mutations only over POST | `GraphQLNormalizerTest::otherRequestsAreLeftToOtherNormalizers` |
@@ -78,7 +80,7 @@ Level 2 is the target. The controls above map to these tests:
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a
   verified checksum, pins every action by its full commit SHA and runs
   the dependency review on pull requests.
-- Release tags are created by the maintainer (Spec V4.3.3 §32).
+- Release tags are created by the maintainer (Specification 4.8.1 §32).
 
 ## Hardening checklist for applications
 

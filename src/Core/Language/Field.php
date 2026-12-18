@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Language;
 
-use KaririCode\GraphQL\Exception\InvalidOperationException;
+use KaririCode\GraphQL\Enum\DocumentElement;
+use KaririCode\GraphQL\Exception\EmptySelectionSetException;
 
 // ── Language: Field ──────────────────────────────────────────────────
 // A field selection: name, alias, arguments, sub-selections.
@@ -50,18 +51,18 @@ final readonly class Field implements Selection
         public array $directives = [],
         public ?Location $location = null,
     ) {
-        Name::check('field', $name);
+        Name::check(DocumentElement::Field, $name);
 
         if ($alias !== null) {
-            Name::check('alias', $alias);
+            Name::check(DocumentElement::Alias, $alias);
         }
 
         foreach (array_keys($arguments) as $argument) {
-            Name::check('argument', $argument);
+            Name::check(DocumentElement::Argument, $argument);
         }
 
         if ($selectionSet === []) {
-            throw InvalidOperationException::emptySelectionSet("field {$name}");
+            throw EmptySelectionSetException::ofField($name);
         }
     }
 

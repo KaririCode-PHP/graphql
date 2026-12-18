@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Language;
 
-use KaririCode\GraphQL\Exception\InvalidOperationException;
+use KaririCode\GraphQL\Enum\DocumentElement;
+use KaririCode\GraphQL\Exception\InvalidDocumentNameException;
 
 // ── Language: EnumLiteral ────────────────────────────────────────────
 // An enum value written in a document: ACTIVE, not "ACTIVE".
@@ -37,7 +38,7 @@ final readonly class EnumLiteral
         public string $name,
     ) {
         if (!Name::isValid($name) || in_array(needle: $name, haystack: ['true', 'false', 'null'], strict: true)) {
-            throw InvalidOperationException::invalidName('enum literal', $name);
+            throw InvalidDocumentNameException::notAName(element: DocumentElement::EnumLiteral, name: $name);
         }
     }
 }

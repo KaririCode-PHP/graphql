@@ -14,8 +14,12 @@ use KaririCode\GraphQL\Contract\LeafType;
 /**
  * Defines a scalar by two conversions: `serializer` turns a resolved
  * internal value into what the response carries, `parser` turns a
- * variable or argument value into the internal value. Each throws, best
- * a CoercionException, for a value it cannot represent. The five
+ * variable or argument value into the internal value. For a value it
+ * cannot represent, the serializer throws, best,
+ * InvalidOutputValueException::notRepresentable() and the parser
+ * InvalidInputValueException::notRepresentable(): their client messages
+ * read as graphql-js words them. Any other exception from the parser
+ * reaches the client as 'Expected type "Date".'. The five
  * built-in scalars come from ScalarTypeName::type() and are always part
  * of a schema; fields reference them by name ('Int', 'String').
  *
@@ -29,8 +33,8 @@ use KaririCode\GraphQL\Contract\LeafType;
  *
  *     $date = new ScalarType(
  *         name: 'Date',
- *         serializer: static fn (mixed $value): string => $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : throw CoercionException::invalidOutput('Date expects a DateTimeInterface.'),
- *         parser: static fn (mixed $value): \DateTimeImmutable => is_string($value) && ($date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value)) !== false ? $date : throw CoercionException::invalidInput('Date expects YYYY-MM-DD.'),
+ *         serializer: static fn (mixed $value): string => $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : throw InvalidOutputValueException::notRepresentable(value: $value, type: 'Date'),
+ *         parser: static fn (mixed $value): \DateTimeImmutable => is_string($value) && ($date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value)) !== false ? $date : throw InvalidInputValueException::notRepresentable(value: $value, type: 'Date'),
  *     );
  *
  * References: GraphQL October 2021 §3.5 (scalars).

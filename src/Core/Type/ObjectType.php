@@ -20,7 +20,7 @@ use KaririCode\GraphQL\Core\Definition\FieldDefinition;
  * this type: the executor asks it to resolve an interface or union
  * without resolveType, and checks every value completed as this type.
  *
- * Preconditions: field names are distinct (SchemaException otherwise);
+ * Preconditions: field names are distinct (DuplicateMemberException otherwise);
  * the schema checks the rest when it is built.
  *
  * Thread-safety: immutable value.
@@ -54,7 +54,7 @@ final readonly class ObjectType implements CompositeType
         public ?Closure $isTypeOf = null,
         public string $description = '',
     ) {
-        $this->index = Members::index($fields, "type {$name}");
+        $this->index = Members::index($fields, $name);
     }
 
     public function field(string $name): ?FieldDefinition

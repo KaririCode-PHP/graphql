@@ -6,6 +6,7 @@ namespace KaririCode\GraphQL\Core\Language;
 
 use KaririCode\GraphQL\Contract\InputType;
 use KaririCode\GraphQL\Core\Definition\Undefined;
+use KaririCode\GraphQL\Enum\DocumentElement;
 
 // ── Language: VariableDefinition ─────────────────────────────────────
 // $name: Type = default, declared by an operation.
@@ -42,7 +43,7 @@ final readonly class VariableDefinition
         public InputType|string $type,
         public mixed $defaultValue = Undefined::Value,
     ) {
-        Name::check('variable', $name);
+        Name::check(DocumentElement::Variable, $name);
     }
 
     public function hasDefault(): bool

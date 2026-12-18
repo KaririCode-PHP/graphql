@@ -6,6 +6,57 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.0.0] — 2026-12-18
+
+Each failure is a final class of its own, and the package declares
+KaririCode Specification 4.8.1 (ADR-009, ADR-010). Responses keep their 5.x
+wording; the classes, the named constructors and five families change.
+
+### Changed
+
+- **Breaking:** one final class per code (§8.4, E-073, E-074): 21 classes and
+  61 named constructors replace the six classes of 5.x, and no named
+  constructor takes text from its caller. `SchemaException`,
+  `InvalidOperationException` and `CoercionException` become the interfaces
+  of their blocks, so a `catch` of them keeps working;
+  `ExecutionException` becomes `InvalidBatchResultException` and
+  `ConfigurationException` becomes `InvalidSettingException`. The README's
+  "Upgrading from 5.x" maps each 5.x named constructor to its 6.0
+  replacement.
+- **Breaking:** families follow who fixes the failure (E-075, E-076): a name
+  or an empty selection set of the operation document (GQL_2630, 2631) is
+  `Protocol`; a source location (GQL_2632), a resolved value and a null for
+  a non-null field (GQL_2641, 2642), a batch result (GQL_2650) and a request
+  the normalizer did not claim (GQL_2680) are `Configuration`.
+- **Breaking:** `Name::check()` takes a `DocumentElement` and
+  `Members::index()` the name of the type that owns the members.
+- **Breaking:** a custom scalar refuses a value with
+  `InvalidInputValueException::notRepresentable()` or
+  `InvalidOutputValueException::notRepresentable()` instead of
+  `CoercionException::invalidInput()` and `invalidOutput()`, which took a
+  reason.
+- The messages of the type system name schema coordinates
+  (`"Query.user(id:)"`); a message about the operation document and the
+  `getMessage()` of an input failure no longer contain what the client sent,
+  which stays in the typed data of the failure (E-047). The client message
+  of a coercion failure keeps the graphql-js wording.
+- Declares KaririCode Specification 4.8.1; CI installs KaririCode Devkit
+  1.9.0, pinned by its SHA-256.
+- The 28 inline type overrides that Psalm or PHPStan needs name the
+  limitation they work around; three that hid nothing are gone (E-077).
+- Test methods carry `#[Test]` and no `test` prefix (§19.8).
+
+### Added
+
+- `SchemaElement` and `DocumentElement`, the kinds of element a failure
+  names, as typed data.
+- The instruction lanes `graphql-query` and `graphql-input` with their
+  baseline, run by `composer perf-cachegrind` (§13.4, E-078, ADR-010).
+- `tests/Conformance/ExceptionShapeTest.php` and `TestNamesTest.php`; the
+  named constructors, their client messages and the absence of input values
+  from every message are tested one by one.
+- ADR-009 and ADR-010; ADR-004 and ADR-005 carry an amendment.
+
 ## [5.0.0] — 2026-12-17
 
 The folders of `src/` follow the project structure of the KaririCode
