@@ -433,7 +433,7 @@ final class ArfaConformanceTest extends TestCase
         // Spec V4.3.3 §31: PHP, the integrator packages and PSR interfaces;
         // kariricode/router only for the normalizer (ADR-002).
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/exception' => '^2.1', 'kariricode/router' => '^5.0', 'psr/http-message' => '^2.0'],
+            ['php' => '^8.4', 'kariricode/exception' => '^2.1', 'kariricode/router' => '^6.0', 'psr/http-message' => '^2.0'],
             self::at($composer, 'require'),
         );
         self::assertNull(self::at($composer, 'require-dev'), 'the toolchain comes from devkit.php (ADR-003)');
