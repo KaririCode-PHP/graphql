@@ -13,6 +13,16 @@ follows [Semantic Versioning](https://semver.org/).
   external rule. CI PHAR pins and the tool lock are updated; the analysis
   scope and complexity limits are unchanged.
 
+- Refresh the instruction baseline exclusively from unchanged main
+  `a18eff8bf3dda91007ff03ab6f86501a8bce7f8d` using the governed
+  DevKit command, PHP 8.4.28 and Valgrind 3.24.0. Same-path A/B
+  measurements are identical for all four lanes; the original baseline
+  no longer reproduces within 1% on this build. The original 6.0.0
+  workload and source were unchanged in 6.0.1, which updated the
+  locked contract, exception and router dependencies. This migration
+  changes neither the current runtime lock, the workload, modes nor
+  the 1% tolerance.
+
 ## [6.0.1] — 2026-12-18
 
 ### Changed
