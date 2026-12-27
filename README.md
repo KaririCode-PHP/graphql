@@ -397,7 +397,7 @@ execution and of input coercion within 1% of their baseline (§13.4,
 
 ```bash
 composer install     # the runtime dependencies, from composer.lock
-kcode init           # KaririCode Devkit 1.9.0: the toolchain pinned in devkit.php, into .kcode/
+kcode init           # KaririCode Devkit 1.14.0: the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
