@@ -20,6 +20,10 @@ use KaririCode\GraphQL\Exception\InvalidInputValueException;
 use Throwable;
 use UnitEnum;
 
+use function array_key_exists;
+use function is_array;
+use function is_scalar;
+
 // ── Execution: LiteralCoercer ────────────────────────────────────────
 // The literals of an operation, coerced to the types the schema declares.
 // ─────────────────────────────────────────────────────────────────────

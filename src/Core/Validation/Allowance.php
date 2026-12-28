@@ -11,6 +11,9 @@ use KaririCode\GraphQL\Core\Language\InlineFragment;
 use KaririCode\GraphQL\Core\Language\Selection;
 use KaririCode\GraphQL\Core\Language\Variable;
 
+use function is_string;
+use function strlen;
+
 // ── Validation: Allowance ────────────────────────────────────────────
 // What one operation may still hold, while LimitChecker walks it.
 // ─────────────────────────────────────────────────────────────────────
@@ -70,18 +73,19 @@ final class Allowance
     public function selection(Selection $selection): void
     {
         if ($selection instanceof Field) {
-            $this->name($selection->name);
-            $this->name($selection->alias ?? '');
-        } elseif ($selection instanceof InlineFragment) {
-            $this->name($selection->typeCondition ?? '');
+            if (strlen($selection->name) > $this->nameLength || strlen($selection->alias ?? '') > $this->nameLength) {
+                $this->longName ??= strlen($selection->name) > $this->nameLength ? $selection->name : $selection->alias;
+            }
+        } elseif ($selection instanceof InlineFragment && $selection->typeCondition !== null) {
+            $this->name($selection->typeCondition);
         }
     }
 
     /** One member of a list, an input object or the arguments, without the members inside it. */
     public function member(int|string $key, mixed $value): void
     {
-        if (is_string($key)) {
-            $this->name($key);
+        if (is_string($key) && strlen($key) > $this->nameLength) {
+            $this->longName ??= $key;
         }
 
         if ($value instanceof Variable || $value instanceof EnumLiteral) {

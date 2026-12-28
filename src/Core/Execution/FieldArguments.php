@@ -56,22 +56,28 @@ final class FieldArguments
             return [];
         }
 
-        $arguments = $this->known[spl_object_id($definition)][spl_object_id($node)] ?? $this->coerce($definition, $node);
+        $owner = spl_object_id($definition);
+        $field = spl_object_id($node);
+        $known = $this->known[$owner][$field] ?? null;
 
-        return $arguments instanceof InvalidInputValueException ? throw $arguments : $arguments;
-    }
+        if ($known instanceof InvalidInputValueException) {
+            throw $known;
+        }
 
-    /** @return array<string, mixed>|InvalidInputValueException */
-    private function coerce(FieldDefinition $definition, Field $node): array|InvalidInputValueException
-    {
+        if ($known !== null) {
+            return $known;
+        }
+
         try {
             $arguments = $this->literals->arguments(definitions: $definition->arguments, nodes: $node->arguments, variables: $this->scope->variables);
         } catch (InvalidInputValueException $failure) {
-            return $this->known[spl_object_id($definition)][spl_object_id($node)] = $failure;
+            $this->known[$owner][$field] = $failure;
+
+            throw $failure;
         }
 
         if ($this->literals->isReusable) {
-            $this->known[spl_object_id($definition)][spl_object_id($node)] = $arguments;
+            $this->known[$owner][$field] = $arguments;
         }
 
         return $arguments;

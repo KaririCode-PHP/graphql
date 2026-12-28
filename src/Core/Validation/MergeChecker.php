@@ -70,6 +70,10 @@ final readonly class MergeChecker
     /** @param list<Selection> $selections */
     public function check(CompositeType $parent, array $selections): void
     {
+        if (self::areDistinct($selections)) {
+            return;
+        }
+
         $fields = [];
         $this->flatten(parent: $parent, selections: $selections, scopes: [0], fields: $fields);
         $first = [];
@@ -88,6 +92,26 @@ final readonly class MergeChecker
                 $this->context->error("Fields \"{$key}\" conflict because {$conflict}. Use different aliases on the fields to fetch both if this was intentional.", $field->location);
             }
         }
+    }
+
+    /**
+     * Fields only, each with a response key of its own: nothing to merge.
+     *
+     * @param list<Selection> $selections
+     */
+    private static function areDistinct(array $selections): bool
+    {
+        $keys = [];
+
+        foreach ($selections as $selection) {
+            if (!$selection instanceof Field || isset($keys[$selection->alias ?? $selection->name])) {
+                return false;
+            }
+
+            $keys[$selection->alias ?? $selection->name] = true;
+        }
+
+        return true;
     }
 
     /**

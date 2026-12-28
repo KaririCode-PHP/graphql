@@ -19,6 +19,9 @@ use KaririCode\GraphQL\Core\Type\Notation;
 use KaririCode\GraphQL\Exception\InvalidInputValueException;
 use Throwable;
 
+use function array_key_exists;
+use function is_array;
+
 // ── Execution: ValueCoercer ──────────────────────────────────────────
 // Variables and arguments, coerced to the types the schema declares.
 // ─────────────────────────────────────────────────────────────────────

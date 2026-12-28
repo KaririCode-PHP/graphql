@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Validation;
 
+use KaririCode\GraphQL\Contract\Type;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
 use KaririCode\GraphQL\Core\Language\Field;
@@ -13,6 +14,9 @@ use KaririCode\GraphQL\Core\Language\Selection;
 use KaririCode\GraphQL\Core\Language\VariableDefinition;
 use KaririCode\GraphQL\Core\Type\ListType;
 use KaririCode\GraphQL\Core\Type\NonNullType;
+
+use function count;
+use function is_array;
 
 // ── Validation: LimitChecker ─────────────────────────────────────────
 // Rejects an operation deeper or larger than the limits allow.
@@ -218,7 +222,7 @@ final readonly class LimitChecker
                 $type = $type->ofType;
             }
 
-            if (is_string($type)) {
+            if (!$type instanceof Type) {
                 $allowance->name($type);
             }
         }
