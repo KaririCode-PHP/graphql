@@ -9,7 +9,7 @@ its specification and its quality records are written down.
 client ─► parser (not in this package) ─► Operation
                                               │
 Executor::execute(operation, variables, root, context)
-  ├── LimitChecker            depth, selections, nesting      ─┐
+  ├── LimitChecker            depth, selections, values       ─┐
   ├── SelectionValidator      fields, arguments, fragments,    ├─► errors, no data
   │   ValueValidator          directives, merging, variables   │
   ├── ValueCoercer            variables                       ─┘

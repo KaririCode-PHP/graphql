@@ -73,7 +73,8 @@ defined, resolves name references and validates (`SchemaException`):
 
 1. `LimitChecker`: field depth ≤ `maxDepth` (root fields are level 1,
    inline fragments add none), selections (fields and inline fragments) ≤
-   `maxFields`, inline fragments on one path ≤ 2 × `maxDepth`, argument
+   `maxFields`, values in arguments, directives and variable defaults ≤
+   `maxValues`, inline fragments on one path ≤ 2 × `maxDepth`, argument
    values and variable defaults ≤ 512 levels, wrappers of a variable type
    ≤ 32 (ADR-011); on failure, only these errors.
 2. Subscriptions are rejected; the root type of the operation must exist.

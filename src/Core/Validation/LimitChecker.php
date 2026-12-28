@@ -22,12 +22,14 @@ use KaririCode\GraphQL\Core\Type\NonNullType;
  * Rejects an operation that exceeds a limit: fields nested more than
  * `maxDepth` levels deep; more than `maxFields` selections, fields and
  * inline fragments counted alike; more inline fragments on one path than
- * twice `maxDepth`; an argument value or variable default nested more than
+ * twice `maxDepth`; more than `maxValues` values in arguments, directives
+ * and variable defaults, each member of a list or input object and each
+ * directive counted; an argument value or variable default nested more than
  * 512 levels deep, the nesting json_decode() reads by default; or a
  * variable type with more than 32 list and non-null wrappers. It runs
- * before any other rule, visits at most `maxFields` selections and follows
- * nothing past a limit, so the walks after it recurse no deeper than that.
- * The width of a value has no limit here.
+ * before any other rule, visits at most `maxFields` selections and
+ * `maxValues` values and follows nothing past a limit, so the walks after
+ * it go no further than that.
  *
  * Preconditions: none.
  *
@@ -73,7 +75,9 @@ final readonly class LimitChecker
     /** @return list<GraphQLError> */
     public function check(Operation $operation): array
     {
-        [$depth, $fragments, $size, $deepValue] = $this->measure($operation->selectionSet);
+        $values = $this->limits->maxValues;
+        [$depth, $fragments, $size, $deepValue] = $this->measure($operation->selectionSet, $values);
+        $deepValue = self::hasDeepDefault($operation->variables, $values) || $deepValue;
         $maxFragments = $this->limits->maxDepth * self::FRAGMENTS_PER_LEVEL;
         $errors = [];
 
@@ -89,7 +93,11 @@ final readonly class LimitChecker
             $errors[] = GraphQLError::validation("The operation selects more than {$this->limits->maxFields} fields.");
         }
 
-        if ($deepValue || self::hasDeepDefault($operation->variables)) {
+        if ($values < 0) {
+            $errors[] = GraphQLError::validation("The operation holds more than {$this->limits->maxValues} values.");
+        }
+
+        if ($deepValue) {
             $errors[] = GraphQLError::validation('The operation nests a value more than ' . self::MAX_VALUE_NESTING . ' levels deep.');
         }
 
@@ -105,11 +113,12 @@ final readonly class LimitChecker
      * recursion, and opens no set past a limit.
      *
      * @param list<Selection> $selections
+     * @param int $values how many values the operation may still hold; below zero past the limit
      *
      * @return array{int, int, int, bool} the deepest field level, the most fragments on one path, the
      *                                    selections counted, and whether an argument value is nested too deep
      */
-    private function measure(array $selections): array
+    private function measure(array $selections, int &$values): array
     {
         $open = [[$selections, 1, 0]];
         $depth = 1;
@@ -127,7 +136,7 @@ final readonly class LimitChecker
                     continue;
                 }
 
-                $deepValue = $deepValue || self::hasDeepArgument($selection);
+                $deepValue = self::hasDeepArgument($selection, $values) || $deepValue;
                 $inner = self::inner(selection: $selection, level: $set[1], fragments: $set[2]);
                 $depth = max($depth, $inner[1]);
                 $fragments = max($fragments, $inner[2]);
@@ -156,14 +165,16 @@ final readonly class LimitChecker
         };
     }
 
-    private static function hasDeepArgument(Selection $selection): bool
+    private static function hasDeepArgument(Selection $selection, int &$values): bool
     {
-        if ($selection instanceof Field && $selection->arguments !== [] && self::nests($selection->arguments, self::MAX_VALUE_NESTING)) {
+        if ($selection instanceof Field && $selection->arguments !== [] && self::nests(value: $selection->arguments, levels: self::MAX_VALUE_NESTING, values: $values)) {
             return true;
         }
 
-        foreach ($selection->directives as $directive) {
-            if (self::nests($directive->arguments, self::MAX_VALUE_NESTING)) {
+        $values -= count($selection->directives);
+
+        foreach ($values < 0 ? [] : $selection->directives as $directive) {
+            if (self::nests(value: $directive->arguments, levels: self::MAX_VALUE_NESTING, values: $values)) {
                 return true;
             }
         }
@@ -172,10 +183,10 @@ final readonly class LimitChecker
     }
 
     /** @param list<VariableDefinition> $variables */
-    private static function hasDeepDefault(array $variables): bool
+    private static function hasDeepDefault(array $variables, int &$values): bool
     {
         foreach ($variables as $variable) {
-            if (is_array($variable->defaultValue) && self::nests($variable->defaultValue, self::MAX_VALUE_NESTING - 1)) {
+            if ($variable->hasDefault() && self::nests(value: [$variable->defaultValue], levels: self::MAX_VALUE_NESTING, values: $values)) {
                 return true;
             }
         }
@@ -202,15 +213,22 @@ final readonly class LimitChecker
     }
 
     /**
-     * Does an array hold arrays nested more than `$levels` deep? The recursion ends at that level.
+     * Does an array hold arrays nested more than `$levels` deep? The recursion ends at that level, and
+     * where `$values`, less every member met, falls below zero.
      *
      * @param array<array-key, mixed> $value
      */
-    private static function nests(array $value, int $levels): bool
+    private static function nests(array $value, int $levels, int &$values): bool
     {
+        $values -= count($value);
+
+        if ($values < 0) {
+            return false;
+        }
+
         /** @var mixed $item Psalm reports a mixed assignment without it; argument literals hold any values (E-077). */
         foreach ($value as $item) {
-            if (is_array($item) && ($levels === 0 || self::nests($item, $levels - 1))) {
+            if (is_array($item) && ($levels === 0 || self::nests(value: $item, levels: $levels - 1, values: $values))) {
                 return true;
             }
         }

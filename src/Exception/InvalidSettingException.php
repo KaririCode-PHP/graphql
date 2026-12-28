@@ -79,4 +79,12 @@ final class InvalidSettingException extends ConfigurationBase implements GraphQL
 
         return $failure;
     }
+
+    public static function maxValuesBelowOne(int $value): self
+    {
+        $failure = new self('Invalid ExecutionLimits setting: maxValues must be at least 1.');
+        $failure->value = $value;
+
+        return $failure;
+    }
 }

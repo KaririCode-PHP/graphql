@@ -12,15 +12,18 @@ use KaririCode\GraphQL\Exception\InvalidSettingException;
 
 /**
  * Bounds the operations the executor accepts, before anything resolves:
- * `maxDepth` levels of nested fields (a root field is level 1) and
- * `maxFields` selections in all, fields and inline fragments, counted in
- * the document, not multiplied by list sizes. An inline fragment adds no
- * field level, but one path may hold at most twice `maxDepth` of them. An
- * operation over a limit fails validation, so a client cannot make the
- * server walk an unbounded tree. LimitChecker names the fixed limits on
- * argument values and variable types.
+ * `maxDepth` levels of nested fields (a root field is level 1),
+ * `maxFields` selections in all, fields and inline fragments, and
+ * `maxValues` values in arguments, directives and variable defaults: a
+ * list or an input object is one value, and so is each member of it. Both
+ * counts follow the operation, not the size of the lists that resolvers
+ * return, and count a part that several fields share once for each. An
+ * inline fragment adds no field level, but one path may hold at most twice
+ * `maxDepth` of them. An operation over a limit fails validation, so a
+ * client cannot make the server walk an unbounded tree. LimitChecker names
+ * the fixed limits on the nesting of values and variable types.
  *
- * Preconditions: both limits are at least 1; InvalidSettingException
+ * Preconditions: each limit is at least 1; InvalidSettingException
  * otherwise.
  *
  * Thread-safety: immutable value.
@@ -59,6 +62,7 @@ final readonly class ExecutionLimits
     public function __construct(
         public int $maxDepth = 15,
         public int $maxFields = 1000,
+        public int $maxValues = 100_000,
     ) {
         if ($maxDepth < 1) {
             throw InvalidSettingException::maxDepthBelowOne($maxDepth);
@@ -66,6 +70,10 @@ final readonly class ExecutionLimits
 
         if ($maxFields < 1) {
             throw InvalidSettingException::maxFieldsBelowOne($maxFields);
+        }
+
+        if ($maxValues < 1) {
+            throw InvalidSettingException::maxValuesBelowOne($maxValues);
         }
     }
 }

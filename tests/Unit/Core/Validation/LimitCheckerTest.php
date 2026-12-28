@@ -13,6 +13,7 @@ use KaririCode\GraphQL\Core\Language\Field;
 use KaririCode\GraphQL\Core\Language\InlineFragment;
 use KaririCode\GraphQL\Core\Language\Operation;
 use KaririCode\GraphQL\Core\Language\Selection;
+use KaririCode\GraphQL\Core\Language\Variable;
 use KaririCode\GraphQL\Core\Language\VariableDefinition;
 use KaririCode\GraphQL\Core\Type\ListType;
 use KaririCode\GraphQL\Core\Type\NonNullType;
@@ -25,21 +26,22 @@ use PHPUnit\Framework\TestCase;
 final class LimitCheckerTest extends TestCase
 {
     #[Test]
-    public function theDefaultsAreFifteenLevelsAndAThousandFields(): void
+    public function theDefaultsAreFifteenLevelsAThousandFieldsAndAHundredThousandValues(): void
     {
         $limits = new ExecutionLimits();
 
         self::assertSame(15, $limits->maxDepth);
         self::assertSame(1000, $limits->maxFields);
+        self::assertSame(100_000, $limits->maxValues);
     }
 
     #[Test]
     #[Group('fail-closed')]
     public function limitsBelowOneAreRejected(): void
     {
-        foreach ([[0, 10, 'maxDepth must be at least 1', 0], [10, -2, 'maxFields must be at least 1', -2]] as [$depth, $fields, $message, $refused]) {
+        foreach ([[0, 10, 10, 'maxDepth must be at least 1', 0], [10, -2, 10, 'maxFields must be at least 1', -2], [10, 10, 0, 'maxValues must be at least 1', 0]] as [$depth, $fields, $values, $message, $refused]) {
             try {
-                new ExecutionLimits(maxDepth: $depth, maxFields: $fields);
+                new ExecutionLimits(maxDepth: $depth, maxFields: $fields, maxValues: $values);
                 self::fail('expected an InvalidSettingException');
             } catch (InvalidSettingException $error) {
                 self::assertStringContainsString($message, $error->getMessage());
@@ -47,7 +49,7 @@ final class LimitCheckerTest extends TestCase
             }
         }
 
-        self::assertSame(1, (new ExecutionLimits(maxDepth: 1, maxFields: 1))->maxFields);
+        self::assertSame(1, (new ExecutionLimits(maxDepth: 1, maxFields: 1, maxValues: 1))->maxValues);
     }
 
     #[Test]
@@ -222,6 +224,58 @@ final class LimitCheckerTest extends TestCase
         self::assertSame(['The operation wraps a variable type more than 32 times.'], self::check($operation(5000)));
     }
 
+    /** @return iterable<string, array{Operation, int}> */
+    public static function countedValues(): iterable
+    {
+        $query = static fn(Selection ...$selections): Operation => new Operation(OperationType::Query, array_values($selections));
+
+        yield 'one argument' => [$query(new Field('a', ['x' => 1])), 1];
+        yield 'null and a variable' => [$query(new Field('a', ['x' => null, 'y' => new Variable('v')])), 2];
+        yield 'a list and its items' => [$query(new Field('a', ['x' => [1, 2, 3]])), 4];
+        yield 'an input object, its fields and theirs' => [$query(new Field('a', ['x' => ['and' => [['y' => 1], ['y' => 2]]]])), 6];
+        yield 'several fields' => [$query(new Field('a', ['x' => 1]), new Field('b', ['x' => [1]], [new Field('c', ['x' => 1])])), 4];
+        yield 'a directive and its argument' => [$query(new Field('a', directives: [new Directive('skip', ['if' => false])]), new InlineFragment([new Field('b')], directives: [new Directive('include', ['if' => [true]])])), 5];
+        yield 'defaults of variables' => [new Operation(OperationType::Query, [new Field('a', ['x' => 1])], variables: [new VariableDefinition('v', 'Int'), new VariableDefinition('w', 'Int', defaultValue: 1), new VariableDefinition('z', 'Int', defaultValue: [1, 2])]), 5];
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('countedValues')]
+    public function anOperationWithMoreValuesThanTheLimitIsRefused(Operation $operation, int $values): void
+    {
+        self::assertSame([], self::check($operation, maxValues: $values));
+
+        if ($values > 1) {
+            self::assertSame(['The operation holds more than ' . ($values - 1) . ' values.'], self::check($operation, maxValues: $values - 1));
+        }
+    }
+
+    /** A parser that expands named fragments may give one value to many fields: each use counts. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aValueSharedByManyFieldsCountsForEachOfThem(): void
+    {
+        $shared = new Field('a', ['ids' => range(1, 199)]);
+        $spread = static fn(int $count): Operation => new Operation(OperationType::Query, array_map(static fn(int $index): InlineFragment => new InlineFragment([$shared]), range(1, $count)));
+
+        self::assertSame([], self::check($spread(500)));
+        self::assertSame(['The operation selects more than 1000 fields.'], self::check($spread(501)));
+        self::assertSame(['The operation holds more than 99999 values.'], self::check($spread(500), maxValues: 99_999));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function countingStopsAtTheLimit(): void
+    {
+        $wide = array_fill(0, 1_000, 1);
+
+        for ($level = 0; $level < 20; ++$level) {
+            $wide = array_fill(0, 1_000, $wide);
+        }
+
+        self::assertSame(['The operation holds more than 100000 values.'], self::check(new Operation(OperationType::Query, [new Field('a', ['x' => $wide]), new Field('b', ['x' => $wide])])));
+    }
+
     private static function fragments(int $count, Selection $selection): Selection
     {
         for ($nested = 0; $nested < $count; ++$nested) {
@@ -243,8 +297,8 @@ final class LimitCheckerTest extends TestCase
     }
 
     /** @return list<string> */
-    private static function check(Operation $operation, int $maxDepth = 15, int $maxFields = 1000): array
+    private static function check(Operation $operation, int $maxDepth = 15, int $maxFields = 1000, int $maxValues = 100_000): array
     {
-        return array_map(static fn(GraphQLError $error): string => $error->message, (new LimitChecker(new ExecutionLimits(maxDepth: $maxDepth, maxFields: $maxFields)))->check($operation));
+        return array_map(static fn(GraphQLError $error): string => $error->message, (new LimitChecker(new ExecutionLimits(maxDepth: $maxDepth, maxFields: $maxFields, maxValues: $maxValues)))->check($operation));
     }
 }

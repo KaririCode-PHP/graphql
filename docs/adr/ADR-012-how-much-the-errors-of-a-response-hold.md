@@ -64,7 +64,7 @@ request, although the limits of ADR-007 and ADR-011 were met.
 | Alternative | Why not |
 |---|---|
 | Cut each name where a message uses it | about 25 places, and a new one can forget it |
-| Refuse names longer than a limit | the GraphQL specification sets none, and a long name that is valid does no harm |
+| Refuse names longer than a limit | the GraphQL specification sets none, and an operation that runs today would be refused |
 | A public setting for the number of errors | nobody asked for one; it can be added later |
 
 ## References
