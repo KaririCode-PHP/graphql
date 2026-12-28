@@ -39,6 +39,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 - `Contract\Resolver` says that an implementation keeps the parameter names: the executor passes the
   arguments by name.
+- SPEC-001 no longer calls internal six types that the compatibility promise covers.
 - The README opens with what the library is for, its use cases and its feature
   families (Specification 4.11.0 §17.2, E-101). The DataLoader example runs and
   shows one batch, and *Limits* names the parser that the application brings.

@@ -22,10 +22,10 @@ src/
 │   ├── DataLoader/ DataLoader
 │   ├── Definition/ FieldDefinition, Argument, EnumValue, Undefined
 │   ├── Error/     GraphQLError, ValuePrinter
-│   ├── Execution/ Executor, ExecutionLimits, ExecutionResult, ResolveInfo, Deferred; Run, FieldCollector, ValueCoercer,
-│   │              VariableValues, Pending, Queue, Position, Scope, Bubble (internal)
+│   ├── Execution/ Executor, ExecutionLimits, ExecutionResult, ResolveInfo, Deferred, FieldCollector, ValueCoercer,
+│   │              VariableValues; Run, Pending, Queue, Position, Scope, Bubble (internal)
 │   ├── Language/  Operation, Field, InlineFragment, Directive, Variable, EnumLiteral, VariableDefinition, Location, Selection, Name
-│   ├── Schema/    Schema; TypeCollector, SchemaValidator, TypeComparator (internal)
+│   ├── Schema/    Schema, TypeCollector, SchemaValidator, TypeComparator
 │   ├── Type/      ScalarType, EnumType, ObjectType, InterfaceType, UnionType, InputObjectType, ListType, NonNullType;
 │   │              Scalars, Members, Notation
 │   └── Validation/ OperationValidator, LimitChecker, SelectionValidator, ValueValidator, VariableValidator, MergeChecker,
