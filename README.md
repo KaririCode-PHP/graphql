@@ -102,8 +102,9 @@ for resource-style APIs, see
   validator also works alone, to check stored operations in a test, say.
   [ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)
 - **Limits.** Depth of the fields, 15 by default, and number of selections
-  (fields and inline fragments), 1000 by default, and number of values in
-  arguments, 100,000 by default. The nesting of inline fragments, argument values
+  (fields and inline fragments), 1000 by default, number of values in
+  arguments, 5,000 by default, and length of a name, 256 characters by
+  default. The nesting of inline fragments, argument values
   and variable types is limited too, and all of it is checked before anything
   else. [Execution](#execution),
   [ADR-011](docs/adr/ADR-011-what-the-limits-count.md)
@@ -265,7 +266,7 @@ use KaririCode\GraphQL\Core\Execution\Executor;
 
 $executor = new Executor(
     $schema,
-    new ExecutionLimits(maxDepth: 10, maxFields: 500, maxValues: 10_000),
+    new ExecutionLimits(maxDepth: 10, maxFields: 500, maxValues: 2_000, maxNameLength: 100),
     onError: static fn (\Throwable $e, array $path) => $logger->error($e->getMessage(), ['path' => $path]),
 );
 $result = $executor->execute($operation, variables: $request['variables'] ?? [], rootValue: null, context: $context);
@@ -366,8 +367,10 @@ A mutation is claimed only from POST.
 - Named fragments arrive expanded by the parser, directives other than `@skip` and `@include` are rejected, and an interface cannot implement another interface ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
 - The validator checks the subset of the specification that execution relies on, and field merging for names and arguments only: two merged fields with different sub-selection shapes run with the first one's arguments, where the specification would reject some of those operations ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
 - The package does not parse GraphQL text and ships no adapter for a parser: the application maps the parser's output to the operation model, and bounds the text it reads ([ADR-001](docs/adr/ADR-001-parser-agnostic-execution.md)).
-- Depth (default 15), selections (default 1000) and values (default 100,000) are bounded, with each named fragment counted wherever the parser expands it; there is no cost analysis, no time limit, and the size of a list that a resolver returns is not counted, so bound lists in the resolvers with an argument such as `first` ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
-- An inline fragment counts as one selection, and one path holds at most twice `maxDepth` of them. Argument values nest at most 512 levels and a variable type has at most 32 list and non-null wrappers; these two limits are fixed ([ADR-011](docs/adr/ADR-011-what-the-limits-count.md)). `maxValues` counts each argument, directive and variable default, and each member of a list or input object. It does not count the values of the variables, which are as many and nest as deep as your JSON decoder allows: bound the size of the request.
+- Depth (default 15), selections (default 1000), values (default 5,000) and the length of a name (default 256 characters) are bounded, with each named fragment counted wherever the parser expands it; there is no cost analysis, no time limit, and the size of a list that a resolver returns is not counted, so bound lists in the resolvers with an argument such as `first` ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- An inline fragment counts as one selection, and one path holds at most twice `maxDepth` of them. Argument values nest at most 512 levels and a variable type has at most 32 list and non-null wrappers; these two limits are fixed ([ADR-011](docs/adr/ADR-011-what-the-limits-count.md)). `maxValues` counts each argument, directive and variable default, and each member of a list or input object. It does not count the values of the variables, which are as many and nest as deep as your JSON decoder allows: bound the size of the request, and send long lists as variables.
+- The arguments of a field are coerced once per execution, however many objects hold the field, unless a custom scalar builds an object for them, such as a date: they are then coerced again for each object, so that no resolver sees a change made by another one. The default of `maxValues` allows for that: 5,000 dates in a field under a list of 100 items take about one second. Raise it with that product in mind ([ADR-011](docs/adr/ADR-011-what-the-limits-count.md)).
+- `maxNameLength` covers fields, aliases, arguments, input fields, variables, types, directives and enum values. The response repeats an alias or a field name in every object, so its size still follows from the number of fields and the lists that your resolvers return ([ADR-011](docs/adr/ADR-011-what-the-limits-count.md)).
 - Deferred values batch I/O but run it synchronously, not in parallel, and only resolvers written for `load()` batch ([ADR-006](docs/adr/ADR-006-deferred-values-and-batching.md)). A loader keeps what it loaded, failures included, until it is cleared: one that outlives a request can serve one user's data to another.
 - A response lists 100 errors at most, plus one entry that says there are more, so a failed field may be null without an entry of its own. A `path` cuts response keys at 64 characters: a client that looks a field up by it needs shorter aliases ([ADR-012](docs/adr/ADR-012-how-much-the-errors-of-a-response-hold.md)).
 - Authorization is the resolvers' work. The absence of introspection does not hide the schema: a validation error tells the client whether a field exists on a type ([SECURITY.md](SECURITY.md)).
@@ -529,7 +532,7 @@ composer perf-cachegrind  # instruction counts of the lanes graphql-query and gr
 
 ## Security
 
-Limits on depth, size and nesting before any resolver; no introspection; resolver
+Limits on depth, size, nesting and the length of names before any resolver; no introspection; resolver
 messages masked unless `ClientSafe` or of a family that the caller can act on
 ([ADR-008](docs/adr/ADR-008-failure-codes-for-client-faults.md)); output errors name the type of a
 value, never the value; inputs and names echoed in errors are cut short, and a response lists 100 errors at most; mutations

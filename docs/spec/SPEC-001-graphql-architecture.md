@@ -23,13 +23,13 @@ src/
 │   ├── Definition/ FieldDefinition, Argument, EnumValue, Undefined
 │   ├── Error/     GraphQLError, ValuePrinter; ErrorText, ErrorList (internal)
 │   ├── Execution/ Executor, ExecutionLimits, ExecutionResult, ResolveInfo, Deferred, FieldCollector, ValueCoercer,
-│   │              VariableValues; Run, Pending, Queue, Position, Scope, Bubble (internal)
+│   │              VariableValues; Run, FieldArguments, LiteralCoercer, Pending, Queue, Position, Scope, Bubble (internal)
 │   ├── Language/  Operation, Field, InlineFragment, Directive, Variable, EnumLiteral, VariableDefinition, Location, Selection, Name
 │   ├── Schema/    Schema, TypeCollector, SchemaValidator, TypeComparator
 │   ├── Type/      ScalarType, EnumType, ObjectType, InterfaceType, UnionType, InputObjectType, ListType, NonNullType;
 │   │              Scalars, Members, Notation
 │   └── Validation/ OperationValidator, LimitChecker, SelectionValidator, ValueValidator, VariableValidator, MergeChecker,
-│                  Duplicates, Context, VariableUsage
+│                  Duplicates, Context, VariableUsage; Allowance (internal)
 ├── Enum/          OperationType, ScalarTypeName, SchemaElement, DocumentElement
 ├── Exception/     GqlCode, the marker GraphQLException, the interfaces SchemaException, InvalidOperationException and
 │                  CoercionException, and 21 final exceptions, one per code (ADR-009)
@@ -76,7 +76,8 @@ defined, resolves name references and validates (`SchemaException`):
    `maxFields`, values in arguments, directives and variable defaults ≤
    `maxValues`, inline fragments on one path ≤ 2 × `maxDepth`, argument
    values and variable defaults ≤ 512 levels, wrappers of a variable type
-   ≤ 32 (ADR-011); on failure, only these errors.
+   ≤ 32, characters of each name ≤ `maxNameLength` (ADR-011); on failure,
+   only these errors.
 2. Subscriptions are rejected; the root type of the operation must exist.
 3. `VariableValidator::definitions`, `SelectionValidator` (with
    `ValueValidator`, and `MergeChecker` once per selection set of a
@@ -86,7 +87,8 @@ defined, resolves name references and validates (`SchemaException`):
    input coercion; any error → rejected with `BAD_USER_INPUT`.
 5. `Run::execute`: root fields collected (`FieldCollector`, §6.3.2),
    executed in order (serially for mutations); each field: arguments
-   coerced (§6.4.1), resolver called (closure, `Resolver`, or the
+   coerced (§6.4.1) once per execution, or again for each object when a
+   scalar built an object or a resource (ADR-011), resolver called (closure, `Resolver`, or the
    default: array key, `ArrayAccess` offset, public property), value
    completed (§6.4.3).
 6. The queue of Deferred values drains; `ExecutionResult::executed`.
@@ -212,13 +214,13 @@ queue is per execution; `Pending` reactions are queue jobs (ADR-006).
 | src/Enum | 4 |
 | src/Core/Error | 4 |
 | src/Exception | 26 |
-| src/Core/Execution | 14 |
+| src/Core/Execution | 16 |
 | src/Integration | 1 |
 | src/Core/Language | 10 |
 | src/Core/Schema | 4 |
 | src/Core/Type | 11 |
-| src/Core/Validation | 9 |
-| tests/Unit | 19 |
+| src/Core/Validation | 10 |
+| tests/Unit | 20 |
 | tests/Integration | 1 |
 | tests/Conformance | 6 |
 | tests/Support | 2 |

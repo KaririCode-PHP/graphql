@@ -12,9 +12,15 @@ follows [Semantic Versioning](https://semver.org/).
   fragment counts towards `maxFields`, and the nesting of inline fragments, argument values and
   variable types is bounded (ADR-011). An application with an operation whose fields and inline
   fragments together exceed `maxFields` raises that limit.
-- `ExecutionLimits` takes an optional `maxValues`, 100,000 by default: the values that the arguments,
+- `ExecutionLimits` takes an optional `maxValues`, 5,000 by default: the values that the arguments,
   directives and variable defaults of an operation may hold, counted at each field that uses them
-  (ASVS V4.3.1, ADR-011). An application that writes longer lists in its operations raises it.
+  (ASVS V4.3.1, ADR-011). A variable is one value, whatever it holds: an application that writes longer
+  lists in its operations sends them as variables, or raises the limit.
+- `ExecutionLimits` takes an optional `maxNameLength`, 256 by default: an operation with a longer
+  alias, field, argument, variable, type, directive or enum name is refused (ADR-011). The names in use
+  are far shorter; an application that generates longer ones raises it.
+- The arguments of a field are coerced once per execution instead of once for each object that holds
+  the field. A custom scalar that builds an object is still asked for each one (ADR-011).
 - Field merging is checked once per selection set of a field, and a conflict inside an inline fragment
   is reported once.
 - The errors of a response have a bounded size (ASVS V4.3.1, ADR-012): a message and the `path` of an
