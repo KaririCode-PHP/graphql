@@ -60,8 +60,11 @@ final class ErrorText
         return array_map(static fn(string|int $key): string|int => is_string($key) ? self::name($key) : $key, $path);
     }
 
+    /** Reads no more of the text than the cut can need: a character has four bytes at most. */
     private static function cut(string $text, int $length): string
     {
+        $text = substr(string: $text, offset: 0, length: 4 * ($length + 1));
+
         return mb_strlen($text) > $length ? mb_substr(string: $text, start: 0, length: $length) . '…' : $text;
     }
 }

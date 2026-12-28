@@ -44,6 +44,9 @@ final class ValuePrinter
 {
     private const int MAX_LENGTH = 64;
 
+    /** One character more than MAX_LENGTH, at four bytes each: enough to see that a string is longer. */
+    private const int MAX_READ_BYTES = 260;
+
     private const int MAX_DEPTH = 3;
 
     /** A list or map takes no further member once its text is longer than this. */
@@ -83,8 +86,9 @@ final class ValuePrinter
 
     private static function string(string $value): string
     {
-        $cut = mb_strlen($value) > self::MAX_LENGTH;
-        $text = $cut ? mb_substr(string: $value, start: 0, length: self::MAX_LENGTH) : $value;
+        $start = substr(string: $value, offset: 0, length: self::MAX_READ_BYTES);
+        $cut = mb_strlen($start) > self::MAX_LENGTH;
+        $text = $cut ? mb_substr(string: $start, start: 0, length: self::MAX_LENGTH) : $start;
 
         return json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) . ($cut ? '…' : '');
     }

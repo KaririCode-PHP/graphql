@@ -28,6 +28,8 @@ follows [Semantic Versioning](https://semver.org/).
   bytes, and a response lists 100 errors, then one entry that says there are more. `onError` still
   receives every field error.
 - The checks of variable usages no longer slow down with the number of variables of an unknown type.
+- An error that prints a string or a name of the request reads only the part that it prints, so its cost
+  no longer grows with the length of the text.
 
 ### Changed
 

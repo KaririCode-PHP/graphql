@@ -82,6 +82,36 @@ final class ErrorTest extends TestCase
     }
 
     #[Test]
+    public function aLongTextIsCutBetweenCharactersOfAnyWidth(): void
+    {
+        foreach (['a', 'é', '€', '😀'] as $character) {
+            $kept = str_repeat($character, 64);
+
+            self::assertSame("\"{$kept}\"", ValuePrinter::print($kept));
+            self::assertSame("\"a{$character}\"", ValuePrinter::print('a' . $character));
+
+            foreach ([65, 66, 5_000] as $length) {
+                $text = str_repeat($character, $length);
+
+                self::assertSame("\"{$kept}\"…", ValuePrinter::print($text));
+                self::assertSame("{{$kept}…: 1}", ValuePrinter::print([$text => 1]));
+            }
+        }
+
+        self::assertSame('"' . str_repeat('?', 64) . '"…', ValuePrinter::print(str_repeat("\xFF", 5_000)));
+    }
+
+    #[Test]
+    public function theCostOfPrintingALongTextDoesNotGrowWithItsLength(): void
+    {
+        $short = str_repeat('é', 500);
+        $long = str_repeat('é', 1_000_000);
+
+        self::assertLessThan(20 * self::nanosecondsToPrint($short), self::nanosecondsToPrint($long));
+        self::assertLessThan(20 * self::nanosecondsToPrint([$short => 1]), self::nanosecondsToPrint([$long => 1]));
+    }
+
+    #[Test]
     #[Group('fail-closed')]
     public function aLongNameInsideAValueIsCutAtSixtyFourCharacters(): void
     {
@@ -129,5 +159,19 @@ final class ErrorTest extends TestCase
 
         self::assertCount(101, $errors->all());
         self::assertSame(['code' => 'C100'], $errors->all()[100]->extensions);
+    }
+
+    /** The fastest of several runs, so that a busy machine does not decide the result. */
+    private static function nanosecondsToPrint(mixed $value): int
+    {
+        $fastest = PHP_INT_MAX;
+
+        for ($run = 0; $run < 20; ++$run) {
+            $start = hrtime(true);
+            ValuePrinter::print($value);
+            $fastest = min($fastest, hrtime(true) - $start);
+        }
+
+        return $fastest;
     }
 }
