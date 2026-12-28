@@ -445,6 +445,30 @@ final class ExecutorTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
+    public function aLongAliasIsRefusedBeforeAnyResolverRuns(): void
+    {
+        $calls = 0;
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('a', 'Int', resolver: static function () use (&$calls): int {
+            return ++$calls;
+        })]));
+
+        $result = (new Executor($schema))->execute(new Operation(OperationType::Query, [new Field('a', alias: str_repeat('n', 257))]));
+
+        self::assertSame(['errors' => [['message' => 'The name "' . str_repeat('n', 64) . '…" is longer than 256 characters.', 'extensions' => ['code' => 'GRAPHQL_VALIDATION_FAILED']]]], $result->toResponse());
+        self::assertSame(0, $calls);
+    }
+
+    #[Test]
+    public function aVariableIsOneValueWhateverItHolds(): void
+    {
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('all', new ListType('Int'), [new Argument('numbers', new ListType('Int'))], resolver: static fn(mixed $root, array $arguments): mixed => $arguments['numbers'])]));
+        $operation = new Operation(OperationType::Query, [new Field('all', ['numbers' => new Variable('numbers')])], variables: [new VariableDefinition('numbers', new ListType('Int'))]);
+
+        self::assertSame(['data' => ['all' => range(1, 100)]], (new Executor($schema, new ExecutionLimits(maxValues: 1)))->execute($operation, ['numbers' => range(1, 100)])->toResponse());
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function aHostileFragmentNestingIsRefusedBeforeAnyResolverRuns(): void
     {
         $calls = 0;

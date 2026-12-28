@@ -116,6 +116,7 @@ final class NamedConstructorsTest extends TestCase
         yield 'InvalidSettingException::maxDepthBelowOne' => [static fn(): GraphQLException => InvalidSettingException::maxDepthBelowOne(-1), GqlCode::InvalidSetting, Configuration::class, '[GQL_2690] Invalid ExecutionLimits setting: maxDepth must be at least 1.', ['value' => -1]];
         yield 'InvalidSettingException::maxFieldsBelowOne' => [static fn(): GraphQLException => InvalidSettingException::maxFieldsBelowOne(0), GqlCode::InvalidSetting, Configuration::class, '[GQL_2690] Invalid ExecutionLimits setting: maxFields must be at least 1.', ['value' => 0]];
         yield 'InvalidSettingException::maxValuesBelowOne' => [static fn(): GraphQLException => InvalidSettingException::maxValuesBelowOne(0), GqlCode::InvalidSetting, Configuration::class, '[GQL_2690] Invalid ExecutionLimits setting: maxValues must be at least 1.', ['value' => 0]];
+        yield 'InvalidSettingException::maxNameLengthBelowOne' => [static fn(): GraphQLException => InvalidSettingException::maxNameLengthBelowOne(0), GqlCode::InvalidSetting, Configuration::class, '[GQL_2690] Invalid ExecutionLimits setting: maxNameLength must be at least 1.', ['value' => 0]];
     }
 
     /**

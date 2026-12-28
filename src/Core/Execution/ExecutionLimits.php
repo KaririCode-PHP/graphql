@@ -23,6 +23,18 @@ use KaririCode\GraphQL\Exception\InvalidSettingException;
  * client cannot make the server walk an unbounded tree. LimitChecker names
  * the fixed limits on the nesting of values and variable types.
  *
+ * A variable given as an argument is one value, whatever it holds, so long
+ * lists belong in variables. The default of `maxValues` follows from the
+ * one case where a value costs more than once: an argument for which a
+ * custom scalar builds an object is coerced again for each item of the list
+ * around its field. 5,000 dates under a list of 100 items take about one
+ * second. Other arguments are coerced once.
+ *
+ * `maxNameLength` bounds the characters of each name in the operation:
+ * fields, aliases, arguments, input fields, variables, types, directives
+ * and enum values. The response repeats an alias, or else the name of the
+ * field, in every object that holds it.
+ *
  * Preconditions: each limit is at least 1; InvalidSettingException
  * otherwise.
  *
@@ -62,7 +74,8 @@ final readonly class ExecutionLimits
     public function __construct(
         public int $maxDepth = 15,
         public int $maxFields = 1000,
-        public int $maxValues = 100_000,
+        public int $maxValues = 5_000,
+        public int $maxNameLength = 256,
     ) {
         if ($maxDepth < 1) {
             throw InvalidSettingException::maxDepthBelowOne($maxDepth);
@@ -74,6 +87,10 @@ final readonly class ExecutionLimits
 
         if ($maxValues < 1) {
             throw InvalidSettingException::maxValuesBelowOne($maxValues);
+        }
+
+        if ($maxNameLength < 1) {
+            throw InvalidSettingException::maxNameLengthBelowOne($maxNameLength);
         }
     }
 }

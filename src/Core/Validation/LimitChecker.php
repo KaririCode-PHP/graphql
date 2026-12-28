@@ -25,8 +25,9 @@ use KaririCode\GraphQL\Core\Type\NonNullType;
  * twice `maxDepth`; more than `maxValues` values in arguments, directives
  * and variable defaults, each member of a list or input object and each
  * directive counted; an argument value or variable default nested more than
- * 512 levels deep, the nesting json_decode() reads by default; or a
- * variable type with more than 32 list and non-null wrappers. It runs
+ * 512 levels deep, the nesting json_decode() reads by default; a variable
+ * type with more than 32 list and non-null wrappers; or a name longer than
+ * `maxNameLength` characters, of which the first one met is reported. It runs
  * before any other rule, visits at most `maxFields` selections and
  * `maxValues` values and follows nothing past a limit, so the walks after
  * it go no further than that.
@@ -75,9 +76,10 @@ final readonly class LimitChecker
     /** @return list<GraphQLError> */
     public function check(Operation $operation): array
     {
-        $values = $this->limits->maxValues;
-        [$depth, $fragments, $size, $deepValue] = $this->measure($operation->selectionSet, $values);
-        $deepValue = self::hasDeepDefault($operation->variables, $values) || $deepValue;
+        $allowance = new Allowance($this->limits);
+        [$depth, $fragments, $size, $deepValue] = $this->measure($operation->selectionSet, $allowance);
+        $deepValue = self::hasDeepDefault($operation->variables, $allowance) || $deepValue;
+        $deepType = self::hasDeepType($operation->variables, $allowance);
         $maxFragments = $this->limits->maxDepth * self::FRAGMENTS_PER_LEVEL;
         $errors = [];
 
@@ -93,7 +95,7 @@ final readonly class LimitChecker
             $errors[] = GraphQLError::validation("The operation selects more than {$this->limits->maxFields} fields.");
         }
 
-        if ($values < 0) {
+        if ($allowance->isExceeded()) {
             $errors[] = GraphQLError::validation("The operation holds more than {$this->limits->maxValues} values.");
         }
 
@@ -101,8 +103,12 @@ final readonly class LimitChecker
             $errors[] = GraphQLError::validation('The operation nests a value more than ' . self::MAX_VALUE_NESTING . ' levels deep.');
         }
 
-        if (self::hasDeepType($operation->variables)) {
+        if ($deepType) {
             $errors[] = GraphQLError::validation('The operation wraps a variable type more than ' . self::MAX_TYPE_WRAPPERS . ' times.');
+        }
+
+        if ($allowance->longName !== null) {
+            $errors[] = GraphQLError::validation("The name \"{$allowance->longName}\" is longer than {$this->limits->maxNameLength} characters.");
         }
 
         return $errors;
@@ -113,12 +119,11 @@ final readonly class LimitChecker
      * recursion, and opens no set past a limit.
      *
      * @param list<Selection> $selections
-     * @param int $values how many values the operation may still hold; below zero past the limit
      *
      * @return array{int, int, int, bool} the deepest field level, the most fragments on one path, the
      *                                    selections counted, and whether an argument value is nested too deep
      */
-    private function measure(array $selections, int &$values): array
+    private function measure(array $selections, Allowance $allowance): array
     {
         $open = [[$selections, 1, 0]];
         $depth = 1;
@@ -132,11 +137,13 @@ final readonly class LimitChecker
                     return [$depth, $fragments, $size, $deepValue];
                 }
 
+                $allowance->selection($selection);
+
                 if ($selection instanceof Field && $selection->selectionSet === null && $selection->arguments === [] && $selection->directives === []) {
                     continue;
                 }
 
-                $deepValue = self::hasDeepArgument($selection, $values) || $deepValue;
+                $deepValue = self::hasDeepArgument($selection, $allowance) || $deepValue;
                 $inner = self::inner(selection: $selection, level: $set[1], fragments: $set[2]);
                 $depth = max($depth, $inner[1]);
                 $fragments = max($fragments, $inner[2]);
@@ -165,16 +172,18 @@ final readonly class LimitChecker
         };
     }
 
-    private static function hasDeepArgument(Selection $selection, int &$values): bool
+    private static function hasDeepArgument(Selection $selection, Allowance $allowance): bool
     {
-        if ($selection instanceof Field && $selection->arguments !== [] && self::nests(value: $selection->arguments, levels: self::MAX_VALUE_NESTING, values: $values)) {
+        if ($selection instanceof Field && $selection->arguments !== [] && self::nests(value: $selection->arguments, levels: self::MAX_VALUE_NESTING, allowance: $allowance)) {
             return true;
         }
 
-        $values -= count($selection->directives);
+        $allowance->spend(count($selection->directives));
 
-        foreach ($values < 0 ? [] : $selection->directives as $directive) {
-            if (self::nests(value: $directive->arguments, levels: self::MAX_VALUE_NESTING, values: $values)) {
+        foreach ($allowance->isExceeded() ? [] : $selection->directives as $directive) {
+            $allowance->name($directive->name);
+
+            if (self::nests(value: $directive->arguments, levels: self::MAX_VALUE_NESTING, allowance: $allowance)) {
                 return true;
             }
         }
@@ -183,10 +192,10 @@ final readonly class LimitChecker
     }
 
     /** @param list<VariableDefinition> $variables */
-    private static function hasDeepDefault(array $variables, int &$values): bool
+    private static function hasDeepDefault(array $variables, Allowance $allowance): bool
     {
         foreach ($variables as $variable) {
-            if ($variable->hasDefault() && self::nests(value: [$variable->defaultValue], levels: self::MAX_VALUE_NESTING, values: $values)) {
+            if ($variable->hasDefault() && self::nests(value: [$variable->defaultValue], levels: self::MAX_VALUE_NESTING, allowance: $allowance)) {
                 return true;
             }
         }
@@ -195,9 +204,10 @@ final readonly class LimitChecker
     }
 
     /** @param list<VariableDefinition> $variables */
-    private static function hasDeepType(array $variables): bool
+    private static function hasDeepType(array $variables, Allowance $allowance): bool
     {
         foreach ($variables as $variable) {
+            $allowance->name($variable->name);
             $type = $variable->type;
 
             for ($wrappers = 0; $type instanceof ListType || $type instanceof NonNullType; ++$wrappers) {
@@ -207,6 +217,10 @@ final readonly class LimitChecker
 
                 $type = $type->ofType;
             }
+
+            if (is_string($type)) {
+                $allowance->name($type);
+            }
         }
 
         return false;
@@ -214,21 +228,23 @@ final readonly class LimitChecker
 
     /**
      * Does an array hold arrays nested more than `$levels` deep? The recursion ends at that level, and
-     * where `$values`, less every member met, falls below zero.
+     * where the operation holds more values than it may.
      *
      * @param array<array-key, mixed> $value
      */
-    private static function nests(array $value, int $levels, int &$values): bool
+    private static function nests(array $value, int $levels, Allowance $allowance): bool
     {
-        $values -= count($value);
+        $allowance->spend(count($value));
 
-        if ($values < 0) {
+        if ($allowance->isExceeded()) {
             return false;
         }
 
         /** @var mixed $item Psalm reports a mixed assignment without it; argument literals hold any values (E-077). */
-        foreach ($value as $item) {
-            if (is_array($item) && ($levels === 0 || self::nests(value: $item, levels: $levels - 1, values: $values))) {
+        foreach ($value as $key => $item) {
+            $allowance->member($key, $item);
+
+            if (is_array($item) && ($levels === 0 || self::nests(value: $item, levels: $levels - 1, allowance: $allowance))) {
                 return true;
             }
         }

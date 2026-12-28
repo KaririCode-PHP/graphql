@@ -420,7 +420,8 @@ final class OperationValidatorTest extends TestCase
     #[DataProvider('placesOfALongName')]
     public function aLongNameSharedByManyFieldsDoesNotGrowTheErrors(\Closure $operation): void
     {
-        $errors = self::messages($operation(str_repeat('n', 40_000)));
+        $validator = new OperationValidator((new Blog())->schema, new ExecutionLimits(maxNameLength: 40_000));
+        $errors = array_map(static fn(GraphQLError $error): string => $error->message, $validator->validate($operation(str_repeat('n', 40_000))));
 
         self::assertStringContainsString(str_repeat('n', 64) . '…', $errors[0]);
         self::assertStringNotContainsString(str_repeat('n', 65), implode('', $errors));

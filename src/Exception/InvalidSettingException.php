@@ -87,4 +87,12 @@ final class InvalidSettingException extends ConfigurationBase implements GraphQL
 
         return $failure;
     }
+
+    public static function maxNameLengthBelowOne(int $value): self
+    {
+        $failure = new self('Invalid ExecutionLimits setting: maxNameLength must be at least 1.');
+        $failure->value = $value;
+
+        return $failure;
+    }
 }
