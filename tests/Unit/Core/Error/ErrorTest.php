@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Tests\Unit\Core\Error;
 
+use KaririCode\GraphQL\Core\Error\ErrorList;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Core\Error\ValuePrinter;
 use KaririCode\GraphQL\Core\Language\EnumLiteral;
@@ -114,5 +115,19 @@ final class ErrorTest extends TestCase
             self::assertSame(str_repeat('é ', 512), $error(str_repeat('é ', 512))->message);
             self::assertSame(str_repeat('é ', 512) . '…', $error(str_repeat('é ', 513))->message);
         }
+    }
+
+    #[Test]
+    public function theEntryForTheErrorsLeftOutCarriesOnlyTheCodeOfTheFirst(): void
+    {
+        $errors = new ErrorList();
+
+        for ($index = 0; $index < 105; ++$index) {
+            self::assertSame($index > 100, $errors->isClosed());
+            $errors->add(new GraphQLError('Boom.', extensions: $index < 100 ? [] : ['code' => 'C' . $index, 'reason' => 7]));
+        }
+
+        self::assertCount(101, $errors->all());
+        self::assertSame(['code' => 'C100'], $errors->all()[100]->extensions);
     }
 }

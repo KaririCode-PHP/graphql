@@ -234,7 +234,8 @@ final class LimitCheckerTest extends TestCase
         yield 'a list and its items' => [$query(new Field('a', ['x' => [1, 2, 3]])), 4];
         yield 'an input object, its fields and theirs' => [$query(new Field('a', ['x' => ['and' => [['y' => 1], ['y' => 2]]]])), 6];
         yield 'several fields' => [$query(new Field('a', ['x' => 1]), new Field('b', ['x' => [1]], [new Field('c', ['x' => 1])])), 4];
-        yield 'a directive and its argument' => [$query(new Field('a', directives: [new Directive('skip', ['if' => false])]), new InlineFragment([new Field('b')], directives: [new Directive('include', ['if' => [true]])])), 5];
+        yield 'one directive' => [$query(new Field('a', directives: [new Directive('skip', ['if' => false])])), 2];
+        yield 'two directives and their arguments' => [$query(new Field('a', directives: [new Directive('skip', ['if' => false])]), new InlineFragment([new Field('b')], directives: [new Directive('include', ['if' => [true]])])), 5];
         yield 'defaults of variables' => [new Operation(OperationType::Query, [new Field('a', ['x' => 1])], variables: [new VariableDefinition('v', 'Int'), new VariableDefinition('w', 'Int', defaultValue: 1), new VariableDefinition('z', 'Int', defaultValue: [1, 2])]), 5];
     }
 
