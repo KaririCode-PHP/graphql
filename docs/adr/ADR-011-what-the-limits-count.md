@@ -59,7 +59,7 @@ parameter in a minor release; its existing parameters stay as they are.
   variables, the values of an enum type and the defaults of the schema do not
   matter here: resolvers have always shared them.
 - The default of `maxValues` bounds that remaining case: 5,000 dates in a field
-  under a list of 100 items take about one second.
+  under a list of 100 items are built 500,000 times.
 - `ExecutionLimits::$maxNameLength`, 256 characters by default, bounds each name
   in an operation: fields, aliases, arguments, input fields, variables, types,
   directives and enum values. The error names the first one.

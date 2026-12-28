@@ -9,8 +9,9 @@ follows [Semantic Versioning](https://semver.org/).
 ### Security
 
 - The limits cover every part of an operation that is walked recursively (ASVS V4.3.1): an inline
-  fragment counts towards `maxFields`, and the nesting of inline fragments, argument values and
-  variable types is bounded (ADR-011). An application with an operation whose fields and inline
+  fragment counts towards `maxFields`; one path holds at most twice `maxDepth` inline fragments; an
+  argument value nests at most 512 levels and a variable type has at most 32 list and non-null
+  wrappers, two limits that are fixed (ADR-011). An application with an operation whose fields and inline
   fragments together exceed `maxFields` raises that limit.
 - `ExecutionLimits` takes an optional `maxValues`, 5,000 by default: the values that the arguments,
   directives and variable defaults of an operation may hold, counted at each field that uses them
@@ -25,8 +26,9 @@ follows [Semantic Versioning](https://semver.org/).
   is reported once.
 - The errors of a response have a bounded size (ASVS V4.3.1, ADR-012): a message and the `path` of an
   error cut each name that the client chose at 64 characters, a printed list or map is cut after 256
-  bytes, and a response lists 100 errors, then one entry that says there are more. `onError` still
-  receives every field error.
+  bytes, and a response lists 100 errors, then one entry that says there are more. A client that finds a
+  field by the `path` of its error needs aliases of up to 64 characters. `onError` still receives
+  every field error, with the same cut `path`.
 - The checks of variable usages no longer slow down with the number of variables of an unknown type.
 - An error that prints a string or a name of the request reads only the part that it prints, so its cost
   no longer grows with the length of the text.
@@ -40,15 +42,8 @@ follows [Semantic Versioning](https://semver.org/).
   CI PHAR pins and the tool lock are updated; the analysis
   scope and complexity limits are unchanged.
 
-- Refresh the instruction baseline exclusively from unchanged main
-  `a18eff8bf3dda91007ff03ab6f86501a8bce7f8d` using the governed
-  DevKit command, PHP 8.4.28 and Valgrind 3.24.0. Same-path A/B
-  measurements are identical for all four lanes; the original baseline
-  no longer reproduces within 1% on this build. The original 6.0.0
-  workload and source were unchanged in 6.0.1, which updated the
-  locked contract, exception and router dependencies. This migration
-  changes neither the current runtime lock, the workload, modes nor
-  the 1% tolerance.
+- The baseline of the instruction counts was measured again with PHP 8.4.28 and Valgrind 3.24.0; the
+  workloads and the 1% tolerance are unchanged.
 
 ### Documentation
 

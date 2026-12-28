@@ -27,8 +27,8 @@ use KaririCode\GraphQL\Exception\InvalidSettingException;
  * lists belong in variables. The default of `maxValues` follows from the
  * one case where a value costs more than once: an argument for which a
  * custom scalar builds an object is coerced again for each item of the list
- * around its field. 5,000 dates under a list of 100 items take about one
- * second. Other arguments are coerced once.
+ * around its field. 5,000 dates under a list of 100 items are built 500,000
+ * times. Other arguments are coerced once.
  *
  * `maxNameLength` bounds the characters of each name in the operation:
  * fields, aliases, arguments, input fields, variables, types, directives
