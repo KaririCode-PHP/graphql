@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\GraphQL\Core\Validation;
 
+use KaririCode\GraphQL\Core\Error\ErrorList;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Core\Language\Location;
 
@@ -15,7 +16,8 @@ use KaririCode\GraphQL\Core\Language\Location;
  * Accumulates the outcome of validating one operation: the errors, the
  * variable usages met while walking the selections, and the variables
  * whose definitions are already reported as invalid (their usages are
- * not compared again).
+ * not compared again). It lists the first hundred errors, then one entry
+ * that says more were left out (ADR-012).
  *
  * Preconditions: one context per validation.
  *
@@ -37,14 +39,13 @@ use KaririCode\GraphQL\Core\Language\Location;
  * assert($context->isInvalid('id'));
  * ```
  *
- * References: GraphQL October 2021 §5 (validation).
+ * References: GraphQL October 2021 §5 (validation); ADR-012.
  *
  * @api
  */
 final class Context
 {
-    /** @var list<GraphQLError> */
-    private array $errors = [];
+    private readonly ErrorList $errors;
 
     /** @var list<VariableUsage> */
     private array $usages = [];
@@ -52,9 +53,16 @@ final class Context
     /** @var array<array-key, true> by variable name */
     private array $invalidVariables = [];
 
+    public function __construct()
+    {
+        $this->errors = new ErrorList();
+    }
+
     public function error(string $message, ?Location $location = null): void
     {
-        $this->errors[] = GraphQLError::validation($message, $location);
+        if (!$this->errors->isClosed()) {
+            $this->errors->add(GraphQLError::validation($message, $location));
+        }
     }
 
     public function use(VariableUsage $usage): void
@@ -75,7 +83,7 @@ final class Context
     /** @return list<GraphQLError> */
     public function errors(): array
     {
-        return $this->errors;
+        return $this->errors->all();
     }
 
     /** @return list<VariableUsage> */

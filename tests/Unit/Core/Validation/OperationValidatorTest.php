@@ -399,6 +399,51 @@ final class OperationValidatorTest extends TestCase
         self::assertSame(['The operation nests fields more than 2 levels deep.'], array_map(static fn(GraphQLError $error): string => $error->message, $validator->validate($deep)));
     }
 
+    /** @return iterable<string, array{\Closure(string): Operation}> */
+    public static function placesOfALongName(): iterable
+    {
+        $everywhere = static fn(Selection $shared): Operation => self::query(array_map(static fn(int $index): Field => new Field('user', ['id' => 1], [new InlineFragment([$shared])], alias: 'a' . $index), range(1, 200)));
+
+        yield 'field' => [static fn(string $name): Operation => $everywhere(new Field($name))];
+        yield 'argument' => [static fn(string $name): Operation => $everywhere(new Field('name', [$name => 1]))];
+        yield 'variable' => [static fn(string $name): Operation => $everywhere(new Field('name', directives: [new Directive('skip', ['if' => new Variable($name)])]))];
+        yield 'enum value' => [static fn(string $name): Operation => $everywhere(new Field('name', directives: [new Directive('skip', ['if' => new EnumLiteral($name)])]))];
+        yield 'directive' => [static fn(string $name): Operation => $everywhere(new Field('name', directives: [new Directive($name)]))];
+        yield 'type condition' => [static fn(string $name): Operation => $everywhere(new InlineFragment([new Field('name')], $name))];
+        yield 'alias' => [static fn(string $name): Operation => $everywhere(new InlineFragment([new Field('name', alias: $name), new Field('id', alias: $name)]))];
+        yield 'input field' => [static fn(string $name): Operation => self::query(array_map(static fn(int $index): Field => new Field('users', ['filter' => [$name => 1]], [new Field('id')], alias: 'a' . $index), range(1, 200)))];
+    }
+
+    /** @param \Closure(string): Operation $operation */
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('placesOfALongName')]
+    public function aLongNameSharedByManyFieldsDoesNotGrowTheErrors(\Closure $operation): void
+    {
+        $errors = self::messages($operation(str_repeat('n', 40_000)));
+
+        self::assertStringContainsString(str_repeat('n', 64) . '…', $errors[0]);
+        self::assertStringNotContainsString(str_repeat('n', 65), implode('', $errors));
+        self::assertLessThan(40_000, strlen(implode('', $errors)));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function onlyTheFirstHundredErrorsAreListed(): void
+    {
+        $fields = static fn(int $count): Operation => self::query(array_map(static fn(int $index): Field => new Field('nope' . $index), range(1, $count)));
+
+        self::assertCount(100, self::validate($fields(100)));
+
+        foreach ([101, 400] as $count) {
+            $errors = self::validate($fields($count));
+
+            self::assertCount(101, $errors);
+            self::assertSame('Cannot query field "nope100" on type "Query".', $errors[99]->message);
+            self::assertEquals(GraphQLError::validation('There are more errors; only the first 100 are listed.'), $errors[100]);
+        }
+    }
+
     /**
      * @param list<Selection> $selections
      * @param list<VariableDefinition> $variables

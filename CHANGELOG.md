@@ -14,6 +14,10 @@ follows [Semantic Versioning](https://semver.org/).
   fragments together exceed `maxFields` raises that limit.
 - Field merging is checked once per selection set of a field, and a conflict inside an inline fragment
   is reported once.
+- The errors of a response have a bounded size (ASVS V4.3.1, ADR-012): a message and the `path` of an
+  error cut each name that the client chose at 64 characters, a printed list or map is cut after 256
+  bytes, and a response lists 100 errors, then one entry that says there are more. `onError` still
+  receives every field error.
 - The checks of variable usages no longer slow down with the number of variables of an unknown type.
 
 ### Changed

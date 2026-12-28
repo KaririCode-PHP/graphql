@@ -329,6 +329,11 @@ are cached per loader: create the loaders per request, in the context.
 | `INTERNAL_SERVER_ERROR` | any other resolver failure, a value that did not serialize, a non-null field that was null |
 | your own | a `ClientSafe` exception's `extensions()` |
 
+A response lists its first 100 errors; when there are more, one last entry says
+so. A name that the client chose is cut at 64 characters in a message and in the
+`path` of an error, and "…" marks the cut. `onError` receives every field error
+([ADR-012](docs/adr/ADR-012-how-much-the-errors-of-a-response-hold.md)).
+
 ```php
 // illustrative — a class of your application
 final class PostNotFound extends DomainException implements ClientSafe
@@ -363,6 +368,7 @@ A mutation is claimed only from POST.
 - Depth (default 15) and selections (default 1000) are bounded, as written in the document; there is no cost analysis, no time limit, and the size of a list is not counted, so bound lists in the resolvers with an argument such as `first` ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
 - An inline fragment counts as one selection, and one path holds at most twice `maxDepth` of them. Argument values nest at most 512 levels and a variable type has at most 32 list and non-null wrappers; these two limits are fixed ([ADR-011](docs/adr/ADR-011-what-the-limits-count.md)). The number of items in an argument value is not limited, and variables nest as deep as your JSON decoder allows: bound the size of the request.
 - Deferred values batch I/O but run it synchronously, not in parallel, and only resolvers written for `load()` batch ([ADR-006](docs/adr/ADR-006-deferred-values-and-batching.md)). A loader keeps what it loaded, failures included, until it is cleared: one that outlives a request can serve one user's data to another.
+- A response lists 100 errors at most, plus one entry that says there are more, so a failed field may be null without an entry of its own. A `path` cuts response keys at 64 characters: a client that looks a field up by it needs shorter aliases ([ADR-012](docs/adr/ADR-012-how-much-the-errors-of-a-response-hold.md)).
 - Authorization is the resolvers' work. The absence of introspection does not hide the schema: a validation error tells the client whether a field exists on a type ([SECURITY.md](SECURITY.md)).
 - A mutation is claimed only from POST ([ADR-002](docs/adr/ADR-002-router-integration.md)).
 
@@ -489,7 +495,7 @@ The records of earlier versions stay in [docs/quality](docs/quality).
 
 ## Compatibility
 
-The 89 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8 §32.3). The 6 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 89 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8 §32.3). The 8 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -514,7 +520,7 @@ composer perf-cachegrind  # instruction counts of the lanes graphql-query and gr
 ## Documentation
 
 - [SPEC-001: KaririCode\GraphQL 6.0](docs/spec/SPEC-001-graphql-architecture.md)
-- [Architecture decision records](docs/adr) (11)
+- [Architecture decision records](docs/adr) (12)
 - [QD-V480-COMPLIANCE: kariricode/graphql](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/graphql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/graphql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
@@ -525,7 +531,7 @@ composer perf-cachegrind  # instruction counts of the lanes graphql-query and gr
 Limits on depth, size and nesting before any resolver; no introspection; resolver
 messages masked unless `ClientSafe` or of a family that the caller can act on
 ([ADR-008](docs/adr/ADR-008-failure-codes-for-client-faults.md)); output errors name the type of a
-value, never the value; inputs echoed in errors are cut short; mutations
+value, never the value; inputs and names echoed in errors are cut short, and a response lists 100 errors at most; mutations
 refused over GET by the normalizer; DataLoader caches scoped to the
 instance. See [SECURITY.md](SECURITY.md) for the threat model.
 

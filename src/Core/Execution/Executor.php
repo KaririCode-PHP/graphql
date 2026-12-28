@@ -23,7 +23,7 @@ use KaririCode\GraphQL\Core\Validation\OperationValidator;
  * field failed. A resolver exception reaches the client if it is ClientSafe
  * or of a contract family the caller can act on (ADR-008); any other is masked;
  * every field error, whatever its kind, reaches `onError` with its path,
- * for logging.
+ * for logging, while the result lists the first hundred (ADR-012).
  *
  * Preconditions: none; the schema is valid once built.
  *
@@ -58,7 +58,7 @@ use KaririCode\GraphQL\Core\Validation\OperationValidator;
  * ```
  *
  * References: GraphQL October 2021 §6.1 (executing requests); ADR-005;
- * ADR-007.
+ * ADR-007; ADR-012.
  *
  * @api
  */

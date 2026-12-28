@@ -21,7 +21,7 @@ src/
 ├── Core/
 │   ├── DataLoader/ DataLoader
 │   ├── Definition/ FieldDefinition, Argument, EnumValue, Undefined
-│   ├── Error/     GraphQLError, ValuePrinter
+│   ├── Error/     GraphQLError, ValuePrinter; ErrorText, ErrorList (internal)
 │   ├── Execution/ Executor, ExecutionLimits, ExecutionResult, ResolveInfo, Deferred, FieldCollector, ValueCoercer,
 │   │              VariableValues; Run, Pending, Queue, Position, Scope, Bubble (internal)
 │   ├── Language/  Operation, Field, InlineFragment, Directive, Variable, EnumLiteral, VariableDefinition, Location, Selection, Name
@@ -103,7 +103,7 @@ defined, resolves name references and validates (`SchemaException`):
 | Object | `isTypeOf` checked when set; sub-selections of all merged fields collected and executed |
 | Interface, Union | `resolveType`, else the possible types' `isTypeOf`, else `__typename` of the value; must be a possible object type |
 
-A failure at a position is recorded once (masked unless ClientSafe,
+A failure at a position is reported once (masked unless ClientSafe,
 ADR-005) and the position becomes null; a non-null position passes the
 null to its parent (`Bubble`), up to `data`.
 
@@ -144,6 +144,11 @@ the type of the value, never the value. A custom scalar throws
 
 Responses: `errors` first when present, then `data` when executed.
 `locations` come from `Field::$location`; `path` lists keys and indexes.
+
+A message cuts each name of the request at 64 characters and ends at 1024; a
+`path` cuts each key at 64. A response lists its first 100 errors, then one
+entry that says there are more, with the code of the first one left out
+(ADR-012).
 
 ## 9. Exceptions
 
@@ -204,7 +209,7 @@ queue is per execution; `Pending` reactions are queue jobs (ADR-006).
 | src/Core/DataLoader | 1 |
 | src/Core/Definition | 4 |
 | src/Enum | 4 |
-| src/Core/Error | 2 |
+| src/Core/Error | 4 |
 | src/Exception | 26 |
 | src/Core/Execution | 14 |
 | src/Integration | 1 |

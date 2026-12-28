@@ -15,9 +15,10 @@ use KaririCode\GraphQL\Core\Language\Variable;
  * Prints a value the client sent (a variable value, an argument literal)
  * the way GraphQL writes literals: strings quoted and escaped, lists in
  * brackets, maps in braces, enum literals bare, variables with "$". Each
- * string is cut to 64 characters and nesting to three levels, so an
- * error message stays short and on one line whatever the input. An
- * object prints as its type, never its content.
+ * string and name is cut to 64 characters, a list or map after 256 bytes
+ * and nesting to three levels, so an error message stays short and on one
+ * line whatever the input. An object prints as its type, never its
+ * content.
  *
  * Preconditions: none.
  *
@@ -35,7 +36,7 @@ use KaririCode\GraphQL\Core\Language\Variable;
  * assert($printed === '{ids: [1, 2], name: "a\nb"}');
  * ```
  *
- * References: GraphQL October 2021 §2.9 (input values); ADR-005.
+ * References: GraphQL October 2021 §2.9 (input values); ADR-005, ADR-012.
  *
  * @api
  */
@@ -44,6 +45,9 @@ final class ValuePrinter
     private const int MAX_LENGTH = 64;
 
     private const int MAX_DEPTH = 3;
+
+    /** A list or map takes no further member once its text is longer than this. */
+    private const int MAX_ARRAY_BYTES = 256;
 
     public static function print(mixed $value): string
     {
@@ -58,8 +62,8 @@ final class ValuePrinter
             is_float($value) => self::float($value),
             is_string($value) => self::string($value),
             is_array($value) => $depth >= self::MAX_DEPTH ? '[…]' : self::array($value, $depth + 1),
-            $value instanceof EnumLiteral => $value->name,
-            $value instanceof Variable => '$' . $value->name,
+            $value instanceof EnumLiteral => ErrorText::name($value->name),
+            $value instanceof Variable => '$' . ErrorText::name($value->name),
             default => get_debug_type($value),
         };
     }
@@ -88,14 +92,20 @@ final class ValuePrinter
     /** @param array<array-key, mixed> $value */
     private static function array(array $value, int $depth): string
     {
-        $items = [];
+        $isList = array_is_list($value);
+        $text = '';
 
         /** @var mixed $item Psalm reports a mixed assignment without it; a printed input holds any values (E-077). */
         foreach ($value as $key => $item) {
-            $printed = self::value($item, $depth);
-            $items[] = array_is_list($value) ? $printed : $key . ': ' . $printed;
+            if (strlen($text) > self::MAX_ARRAY_BYTES) {
+                $text .= ', …';
+
+                break;
+            }
+
+            $text .= ($text === '' ? '' : ', ') . ($isList ? '' : ErrorText::name((string) $key) . ': ') . self::value($item, $depth);
         }
 
-        return array_is_list($value) ? '[' . implode(', ', $items) . ']' : '{' . implode(', ', $items) . '}';
+        return $isList ? '[' . $text . ']' : '{' . $text . '}';
     }
 }

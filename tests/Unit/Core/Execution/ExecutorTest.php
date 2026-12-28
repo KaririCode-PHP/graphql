@@ -9,6 +9,7 @@ use KaririCode\GraphQL\Contract\Resolver;
 use KaririCode\GraphQL\Core\Definition\Argument;
 use KaririCode\GraphQL\Core\Definition\FieldDefinition;
 use KaririCode\GraphQL\Enum\OperationType;
+use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Core\Execution\Deferred;
 use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
 use KaririCode\GraphQL\Core\Execution\Executor;
@@ -373,6 +374,58 @@ final class ExecutorTest extends TestCase
 
         self::assertSame(['errors' => [['message' => 'Cannot query field "nope" on type "Query".', 'extensions' => ['code' => 'GRAPHQL_VALIDATION_FAILED']]]], $invalid);
         self::assertSame(['errors' => [['message' => 'Variable "$id" got invalid value ["x"]; ID cannot represent value: ["x"]', 'extensions' => ['code' => 'BAD_USER_INPUT']]]], $badVariable);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aLongAliasIsCutInThePathOfAnError(): void
+    {
+        $paths = [];
+        $seen = null;
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('a', 'Int', resolver: static function (mixed $source, array $arguments, mixed $context, ResolveInfo $info) use (&$seen): never {
+            $seen = $info->path;
+
+            throw new RuntimeException('down');
+        })]));
+        $executor = new Executor($schema, onError: static function (Throwable $error, array $path) use (&$paths): void {
+            $paths[] = $path;
+        });
+        $name = str_repeat('n', 64);
+
+        $result = $executor->execute(new Operation(OperationType::Query, [new Field('a', alias: $name), new Field('a', alias: $name . 'n')]));
+
+        self::assertSame([[$name], [$name . '…']], array_map(static fn(GraphQLError $error): array => $error->path, $result->errors));
+        self::assertSame([[$name], [$name . '…']], $paths);
+        self::assertSame([$name . 'n'], $seen);
+        self::assertSame([$name => null, $name . 'n' => null], $result->data);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aResponseListsTheFirstHundredFieldErrorsAndOnErrorReceivesAll(): void
+    {
+        $row = new ObjectType('Row', [new FieldDefinition('a', 'Int', resolver: static fn(): never => throw new NotFound('row 7'))]);
+        $execute = static function (int $rows) use ($row): array {
+            $reported = [];
+            $schema = new Schema(new ObjectType('Query', [new FieldDefinition('rows', new ListType($row), resolver: static fn(): array => array_fill(0, $rows, []))]));
+            $executor = new Executor($schema, onError: static function (Throwable $error, array $path) use (&$reported): void {
+                $reported[] = $path;
+            });
+
+            return [$executor->execute(new Operation(OperationType::Query, [new Field('rows', selectionSet: [new Field('a')])]))->errors, $reported];
+        };
+
+        [$errors, $reported] = $execute(100);
+
+        self::assertCount(100, $errors);
+        self::assertCount(100, $reported);
+
+        [$errors, $reported] = $execute(250);
+
+        self::assertCount(101, $errors);
+        self::assertSame(['rows', 99, 'a'], $errors[99]->path);
+        self::assertEquals(new GraphQLError('There are more errors; only the first 100 are listed.', extensions: ['code' => (new NotFound())->extensions()['code']]), $errors[100]);
+        self::assertCount(250, $reported);
     }
 
     #[Test]

@@ -18,8 +18,9 @@ use KaririCode\GraphQL\Core\Schema\Schema;
  * Validates an operation before execution: the limits first (depth and
  * size), then the operation type (subscriptions are not executed), the
  * variable definitions, the selection sets and the variable usages. It
- * returns every error found, each with code GRAPHQL_VALIDATION_FAILED;
- * an empty list means the operation may run.
+ * returns the errors found, each with code GRAPHQL_VALIDATION_FAILED, the
+ * first hundred and one entry that says there are more (ADR-012); an empty
+ * list means the operation may run.
  *
  * Preconditions: none.
  *
@@ -49,7 +50,7 @@ use KaririCode\GraphQL\Core\Schema\Schema;
  * ```
  *
  * References: GraphQL October 2021 §5 (validation) and §6.1 (a request
- * is validated before it runs); ADR-007.
+ * is validated before it runs); ADR-007, ADR-012.
  *
  * @api
  */

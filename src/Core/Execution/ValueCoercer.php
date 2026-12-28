@@ -8,6 +8,7 @@ use KaririCode\GraphQL\Contract\LeafType;
 use KaririCode\GraphQL\Contract\Type;
 use KaririCode\GraphQL\Core\Definition\Argument;
 use KaririCode\GraphQL\Core\Definition\Undefined;
+use KaririCode\GraphQL\Core\Error\ErrorList;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Core\Language\EnumLiteral;
 use KaririCode\GraphQL\Core\Language\Variable;
@@ -80,14 +81,14 @@ final readonly class ValueCoercer
     public function variables(array $definitions, array $inputs): VariableValues
     {
         $values = [];
-        $errors = [];
+        $errors = new ErrorList();
 
         foreach ($definitions as $definition) {
             try {
                 /** @var mixed $value Psalm reports a mixed assignment without it; a coerced variable has any value (E-077). */
                 $value = $this->variable($definition, $inputs);
             } catch (InvalidInputValueException $error) {
-                $errors[] = GraphQLError::badInput($error->clientMessage());
+                $errors->add(GraphQLError::badInput($error->clientMessage()));
 
                 continue;
             }
@@ -97,7 +98,7 @@ final readonly class ValueCoercer
             }
         }
 
-        return new VariableValues($values, $errors);
+        return new VariableValues($values, $errors->all());
     }
 
     /**

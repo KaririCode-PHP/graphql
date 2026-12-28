@@ -40,6 +40,7 @@ kariricode/router ◄── GraphQLNormalizer: GRAPHQL_QUERY | GRAPHQL_MUTATION 
 | [ADR-009](adr/ADR-009-one-class-per-failure.md) | One final class per failure; families by who fixes it |
 | [ADR-010](adr/ADR-010-instruction-lanes.md) | Instruction lanes for execution and input coercion |
 | [ADR-011](adr/ADR-011-what-the-limits-count.md) | What the limits count: fragments, values and variable types |
+| [ADR-012](adr/ADR-012-how-much-the-errors-of-a-response-hold.md) | How much the errors of a response hold: names, messages, number |
 | [SPEC-001](spec/SPEC-001-graphql-architecture.md) | Component specification |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Quality record of 5.0.0 against Specification 4.6.0 |

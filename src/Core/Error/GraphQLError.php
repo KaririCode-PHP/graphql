@@ -18,7 +18,8 @@ use KaririCode\GraphQL\Core\Language\Location;
  * not coerce, INTERNAL_SERVER_ERROR for a failure the client cannot fix;
  * a ClientSafe exception supplies its own extensions, and an exception of
  * a kariricode/contract family the client can act on carries its category,
- * such as NOT_FOUND (ADR-008).
+ * such as NOT_FOUND (ADR-008). validation() and badInput() cut each name in
+ * their message at 64 characters and the message at 1024 (ADR-012).
  *
  * Preconditions: the message holds nothing internal; the executor masks
  * the exceptions of the server, not those a client can act on (ADR-005,
@@ -68,12 +69,12 @@ final readonly class GraphQLError
 
     public static function validation(string $message, ?Location $location = null): self
     {
-        return new self(message: $message, locations: $location === null ? [] : [$location], extensions: ['code' => self::VALIDATION_FAILED]);
+        return new self(message: ErrorText::message($message), locations: $location === null ? [] : [$location], extensions: ['code' => self::VALIDATION_FAILED]);
     }
 
     public static function badInput(string $message): self
     {
-        return new self(message: $message, extensions: ['code' => self::BAD_USER_INPUT]);
+        return new self(message: ErrorText::message($message), extensions: ['code' => self::BAD_USER_INPUT]);
     }
 
     /** @return array{message: string, locations?: list<array{line: int, column: int}>, path?: list<string|int>, extensions?: array<string, mixed>} */

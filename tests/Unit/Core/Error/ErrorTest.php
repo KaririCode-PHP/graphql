@@ -10,6 +10,7 @@ use KaririCode\GraphQL\Core\Language\EnumLiteral;
 use KaririCode\GraphQL\Core\Language\Location;
 use KaririCode\GraphQL\Core\Language\Variable;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -77,5 +78,41 @@ final class ErrorTest extends TestCase
         self::assertSame('"' . str_repeat('é', 64) . '"', ValuePrinter::print(str_repeat('é', 64)));
         self::assertSame('"a' . str_repeat('b', 63) . '"…', ValuePrinter::print('a' . str_repeat('b', 70)));
         self::assertSame('"' . str_repeat('é', 64) . '"…', ValuePrinter::print(str_repeat('é', 65)));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aLongNameInsideAValueIsCutAtSixtyFourCharacters(): void
+    {
+        $name = str_repeat('n', 64);
+
+        self::assertSame($name, ValuePrinter::print(new EnumLiteral($name)));
+        self::assertSame($name . '…', ValuePrinter::print(new EnumLiteral($name . 'n')));
+        self::assertSame('$' . $name . '…', ValuePrinter::print(new Variable($name . 'n')));
+        self::assertSame('{' . $name . '…: 1}', ValuePrinter::print([$name . 'n' => 1]));
+        self::assertSame('{' . str_repeat('é', 64) . '…: 1}', ValuePrinter::print([str_repeat('é', 65) => 1]));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aWideValueIsCutAfterTwoHundredAndFiftySixBytes(): void
+    {
+        self::assertSame('[' . implode(', ', array_fill(0, 86, 1)) . ']', ValuePrinter::print(array_fill(0, 86, 1)));
+        self::assertSame('[' . implode(', ', array_fill(0, 87, 1)) . ', …]', ValuePrinter::print(array_fill(0, 88, 1)));
+        self::assertLessThan(2_048, strlen(ValuePrinter::print(array_fill(0, 500, array_fill(0, 500, array_fill(0, 500, 'a'))))));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aMessageAboutTheRequestCutsLongNamesAndItsOwnLength(): void
+    {
+        $name = str_repeat('n', 64);
+
+        foreach ([GraphQLError::validation(...), GraphQLError::badInput(...)] as $error) {
+            self::assertSame("Unknown argument \"{$name}\" on field \"Query.a\".", $error("Unknown argument \"{$name}\" on field \"Query.a\".")->message);
+            self::assertSame("Unknown argument \"{$name}…\" on field \"{$name}…\".", $error("Unknown argument \"{$name}n\" on field \"{$name}nnn\".")->message);
+            self::assertSame(str_repeat('é ', 512), $error(str_repeat('é ', 512))->message);
+            self::assertSame(str_repeat('é ', 512) . '…', $error(str_repeat('é ', 513))->message);
+        }
     }
 }

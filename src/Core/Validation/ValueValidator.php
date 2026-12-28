@@ -169,10 +169,8 @@ final readonly class ValueValidator
 
     private function scalar(mixed $value, LeafType $type, ?Location $location): void
     {
-        $expected = "Expected value of type \"{$type->name}\", found " . ValuePrinter::print($value);
-
         if ($value instanceof EnumLiteral) {
-            $this->context->error($expected . '.', $location);
+            $this->unexpected(value: $value, type: $type, why: '.', location: $location);
 
             return;
         }
@@ -180,7 +178,12 @@ final readonly class ValueValidator
         try {
             $type->parseValue($value);
         } catch (Throwable $error) {
-            $this->context->error($expected . ($error instanceof ClientSafe ? '; ' . $error->clientMessage() : '.'), $location);
+            $this->unexpected(value: $value, type: $type, why: $error instanceof ClientSafe ? '; ' . $error->clientMessage() : '.', location: $location);
         }
+    }
+
+    private function unexpected(mixed $value, LeafType $type, string $why, ?Location $location): void
+    {
+        $this->context->error("Expected value of type \"{$type->name}\", found " . ValuePrinter::print($value) . $why, $location);
     }
 }

@@ -6,6 +6,7 @@ namespace KaririCode\GraphQL\Exception;
 
 use KaririCode\Exception\ValidationException;
 use KaririCode\GraphQL\Contract\ClientSafe;
+use KaririCode\GraphQL\Core\Error\ErrorText;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Core\Error\ValuePrinter;
 use Throwable;
@@ -84,7 +85,7 @@ final class InvalidInputValueException extends ValidationException implements Co
     private function __construct(string $message, string $clientText, ?Throwable $previous = null)
     {
         parent::__construct(errorCode: GqlCode::InvalidInputValue, message: $message, previous: $previous);
-        $this->clientText = $clientText;
+        $this->clientText = ErrorText::message($clientText);
     }
 
     // ── The variables and arguments of the request ───────────────────────
@@ -189,7 +190,7 @@ final class InvalidInputValueException extends ValidationException implements Co
 
     public static function undefinedField(mixed $value, string $path, string $field, string $type): self
     {
-        $failure = new self('The value names a field that type ' . self::quote($type) . ' does not define.', self::where($value, $path) . "Field \"{$field}\" is not defined by type \"{$type}\".");
+        $failure = new self('The value names a field that type ' . self::quote($type) . ' does not define.', self::where($value, $path) . 'Field "' . ErrorText::name($field) . "\" is not defined by type \"{$type}\".");
         $failure->field = $field;
         $failure->type = $type;
         $failure->path = $path;

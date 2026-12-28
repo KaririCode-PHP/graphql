@@ -229,4 +229,26 @@ final class ValueCoercerTest extends TestCase
             self::assertInstanceOf(InvalidInputValueException::class, $error->getPrevious());
         }
     }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function theErrorsOfVariablesQuoteNoLongNameAndStopAfterTheFirstHundred(): void
+    {
+        $name = str_repeat('n', 64);
+        $key = str_repeat('é ', 32);
+
+        self::assertEquals(
+            [GraphQLError::badInput("Variable \"\${$name}…\" got invalid value {{$key}…: 1}; Field \"{$key}…\" is not defined by type \"Point\".")],
+            $this->coercer->variables([new VariableDefinition($name . 'n', 'Point')], [$name . 'n' => [$key . 'é' => 1]])->errors,
+        );
+
+        $required = static fn(int $count): array => array_map(static fn(int $index): VariableDefinition => new VariableDefinition('v' . $index, new NonNullType('Int')), range(1, $count));
+
+        self::assertCount(100, $this->coercer->variables($required(100), [])->errors);
+
+        $errors = $this->coercer->variables($required(300), [])->errors;
+
+        self::assertCount(101, $errors);
+        self::assertEquals(GraphQLError::badInput('There are more errors; only the first 100 are listed.'), $errors[100]);
+    }
 }

@@ -13,8 +13,8 @@ use KaririCode\GraphQL\Core\Error\GraphQLError;
 /**
  * Holds the outcome of coercing the variables a request provided: the
  * coerced values by name (a variable left out without default is absent)
- * and the errors, one per variable that failed. Any error rejects the
- * request before execution.
+ * and the errors, one per variable that failed, the first hundred of them
+ * (ADR-012). Any error rejects the request before execution.
  *
  * Preconditions: built by ValueCoercer::variables().
  *
