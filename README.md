@@ -140,8 +140,8 @@ for resource-style APIs, see
 
 ## Requirements
 
-PHP 8.4 or later with `ext-mbstring`; the runtime needs `kariricode/exception`,
-`kariricode/router` and `psr/http-message`.
+PHP 8.4 or later with `ext-mbstring`; the runtime needs `kariricode/exception` ^3.0,
+`kariricode/router` ^6.0 and `psr/http-message` ^2.0.
 
 ## Installation
 
@@ -366,6 +366,7 @@ A mutation is claimed only from POST.
 - Subscriptions are rejected (the router method exists) and there is no introspection (`__schema`, `__type`): tools that rely on it (GraphiQL, code generators) need a schema file from the application ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
 - Named fragments arrive expanded by the parser, directives other than `@skip` and `@include` are rejected, and an interface cannot implement another interface ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
 - The validator checks the subset of the specification that execution relies on, and field merging for names and arguments only: two merged fields with different sub-selection shapes run with the first one's arguments, and a conflict that involves a fragment on one object type may be missed when a fragment on another object type holds the same response key first; the first field that applies to the object then answers. The specification would reject those operations ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- A selection whose fields are all left out by `@skip` or `@include` is an empty PHP array in the result, so `json_encode()` writes `[]` where the GraphQL specification has `{}`. A client that decodes objects strictly asks for a field that is always there, such as `__typename`.
 - The package does not parse GraphQL text and ships no adapter for a parser: the application maps the parser's output to the operation model, and bounds the text it reads ([ADR-001](docs/adr/ADR-001-parser-agnostic-execution.md)).
 - Depth (default 15), selections (default 1000), values (default 5,000) and the length of a name (default 256 characters) are bounded, with each named fragment counted wherever the parser expands it; there is no cost analysis, no time limit, and the size of a list that a resolver returns is not counted, so bound lists in the resolvers with an argument such as `first` ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
 - An inline fragment counts as one selection, and one path holds at most twice `maxDepth` of them. Argument values nest at most 512 levels and a variable type has at most 32 list and non-null wrappers; these two limits are fixed ([ADR-011](docs/adr/ADR-011-what-the-limits-count.md)). `maxValues` counts each argument, directive and variable default, and each member of a list or input object. It does not count the values of the variables, which are as many and nest as deep as your JSON decoder allows: bound the size of the request, and send long lists as variables.

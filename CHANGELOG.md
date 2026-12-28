@@ -35,11 +35,22 @@ follows [Semantic Versioning](https://semver.org/).
 - An error that prints a value of the request reads only the printed part of each string and name in it,
   so its cost no longer grows with their length.
 
+### Fixed
+
+- A null in a list of non-null items is refused also when a variable carries it, as the GraphQL
+  specification asks: the field fails with `BAD_USER_INPUT`. Before, its resolver got the null. This
+  concerns operations that use a nullable variable with a default as an item of such a list: a client
+  that wants the default leaves the variable out.
+- Composer requires `ext-mbstring`: the printer of error values calls it, so an installation without
+  it failed at run time.
+
 ### Changed
 
-- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends. The
-  exceptions of this package keep their classes, families, codes and messages. Only code that builds
-  one of the seven concrete exceptions of `kariricode/exception` itself has to change: see its
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
   [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
 - The tests that expect a refusal form the suite `fail-closed`, which `composer security` runs.
 
@@ -62,15 +73,6 @@ follows [Semantic Versioning](https://semver.org/).
 - The README opens with what the library is for, its use cases and its feature
   families (Specification 4.11.0 §17.2, E-101). The DataLoader example runs and
   shows one batch, and *Limits* names the parser that the application brings.
-
-### Fixed
-
-- A null in a list of non-null items is refused also when a variable carries it, as the GraphQL
-  specification asks: the field fails with `BAD_USER_INPUT`. Before, its resolver got the null. This
-  concerns operations that use a nullable variable with a default as an item of such a list: a client
-  that wants the default leaves the variable out.
-- Composer requires `ext-mbstring`: the printer of error values calls it, so an installation without
-  it failed at run time.
 
 ## [6.0.2] — 2026-12-20
 
