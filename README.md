@@ -133,7 +133,7 @@ for resource-style APIs, see
 
 ## Requirements
 
-PHP 8.4 or later; the runtime needs `kariricode/exception`,
+PHP 8.4 or later with `ext-mbstring`; the runtime needs `kariricode/exception`,
 `kariricode/router` and `psr/http-message`.
 
 ## Installation
