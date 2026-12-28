@@ -29,6 +29,11 @@ follows [Semantic Versioning](https://semver.org/).
   families (Specification 4.11.0 §17.2, E-101). The DataLoader example runs and
   shows one batch, and *Limits* names the parser that the application brings.
 
+### Fixed
+
+- Composer requires `ext-mbstring`: the printer of error values calls it, so an installation without
+  it failed at run time.
+
 ## [6.0.2] — 2026-12-20
 
 ### Documentation
