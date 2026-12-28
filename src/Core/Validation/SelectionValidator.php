@@ -31,10 +31,12 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
  * fragments condition on composite types that can overlap the parent;
  * only @skip and @include appear, once each, with their Boolean "if";
  * fields sharing a response key select the same field with the same
- * arguments (unless their parents are different object types).
+ * arguments (unless their parents are different object types). That last
+ * check runs once for each selection set of a field or of the operation,
+ * with the fields of its inline fragments.
  *
- * Preconditions: the operation is within the limits (LimitChecker ran),
- * so the walk is bounded.
+ * Preconditions: the operation is within the limits (LimitChecker ran):
+ * the walk recurses as deep as the fields, fragments and values nest.
  *
  * Thread-safety: immutable; reports into the context of one validation.
  *
@@ -85,6 +87,18 @@ final readonly class SelectionValidator
     /** @param list<Selection> $selections */
     public function selections(CompositeType $parent, array $selections): void
     {
+        $this->walk($parent, $selections);
+        (new MergeChecker($this->schema, $this->context))->check($parent, $selections);
+    }
+
+    /**
+     * The rules of each selection. A fragment comes back here, not through
+     * selections(): the merge check of its field already covers its fields.
+     *
+     * @param list<Selection> $selections
+     */
+    private function walk(CompositeType $parent, array $selections): void
+    {
         foreach ($selections as $selection) {
             $location = $selection instanceof Field ? $selection->location : null;
             $this->directives($selection->directives, $location);
@@ -95,8 +109,6 @@ final readonly class SelectionValidator
                 $this->fragment($parent, $selection);
             }
         }
-
-        (new MergeChecker($this->schema, $this->context))->check($parent, $selections);
     }
 
     private function field(CompositeType $parent, Field $field): void
@@ -196,7 +208,7 @@ final readonly class SelectionValidator
         } elseif (!$this->types->overlap($parent, $type)) {
             $this->context->error("Fragment cannot be spread here as objects of type \"{$parent->name}\" can never be of type \"{$type->name}\".");
         } else {
-            $this->selections($type, $fragment->selectionSet);
+            $this->walk($type, $fragment->selectionSet);
         }
     }
 

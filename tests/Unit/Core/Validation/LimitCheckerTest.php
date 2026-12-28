@@ -8,10 +8,17 @@ use KaririCode\GraphQL\Enum\OperationType;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Exception\InvalidSettingException;
 use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
+use KaririCode\GraphQL\Core\Language\Directive;
 use KaririCode\GraphQL\Core\Language\Field;
 use KaririCode\GraphQL\Core\Language\InlineFragment;
 use KaririCode\GraphQL\Core\Language\Operation;
+use KaririCode\GraphQL\Core\Language\Selection;
+use KaririCode\GraphQL\Core\Language\VariableDefinition;
+use KaririCode\GraphQL\Core\Type\ListType;
+use KaririCode\GraphQL\Core\Type\NonNullType;
 use KaririCode\GraphQL\Core\Validation\LimitChecker;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -27,6 +34,7 @@ final class LimitCheckerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function limitsBelowOneAreRejected(): void
     {
         foreach ([[0, 10, 'maxDepth must be at least 1', 0], [10, -2, 'maxFields must be at least 1', -2]] as [$depth, $fields, $message, $refused]) {
@@ -46,12 +54,13 @@ final class LimitCheckerTest extends TestCase
     public function anOperationAtTheDepthLimitPasses(): void
     {
         self::assertSame([], self::check(self::nested(3), maxDepth: 3));
+        self::assertSame([], self::check(self::nested(1), maxDepth: 1));
         self::assertSame(['The operation nests fields more than 2 levels deep.'], self::check(self::nested(3), maxDepth: 2));
         self::assertSame(['The operation nests fields more than 1 levels deep.'], self::check(self::nested(2), maxDepth: 1));
     }
 
     #[Test]
-    public function inlineFragmentsAddNoLevel(): void
+    public function inlineFragmentsAddNoFieldLevel(): void
     {
         $operation = new Operation(OperationType::Query, [new Field('a', selectionSet: [new InlineFragment([new InlineFragment([new Field('b')])])])]);
 
@@ -60,6 +69,7 @@ final class LimitCheckerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theDeepestBranchCounts(): void
     {
         $operation = new Operation(OperationType::Query, [new Field('shallow'), new Field('a', selectionSet: [new Field('b', selectionSet: [new Field('c')])]), new Field('also')]);
@@ -68,15 +78,16 @@ final class LimitCheckerTest extends TestCase
     }
 
     #[Test]
-    public function everyFieldSelectionCountsTowardsTheSizeLimit(): void
+    public function everyFieldAndFragmentCountsTowardsTheSizeLimit(): void
     {
         $operation = new Operation(OperationType::Query, [new Field('a', selectionSet: [new Field('b'), new InlineFragment([new Field('c')])]), new Field('d')]);
 
-        self::assertSame([], self::check($operation, maxFields: 4));
-        self::assertSame(['The operation selects more than 3 fields.'], self::check($operation, maxFields: 3));
+        self::assertSame([], self::check($operation, maxFields: 5));
+        self::assertSame(['The operation selects more than 4 fields.'], self::check($operation, maxFields: 4));
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function bothLimitsAreReportedTogether(): void
     {
         $operation = new Operation(OperationType::Query, [new Field('a', selectionSet: [new Field('b', selectionSet: [new Field('c')])]), new Field('d'), new Field('e')]);
@@ -85,6 +96,7 @@ final class LimitCheckerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aHugeOperationIsMeasuredOnlyUpToTheLimits(): void
     {
         $operation = self::nested(5000);
@@ -93,6 +105,7 @@ final class LimitCheckerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aWideOperationStopsCountingPastTheLimit(): void
     {
         $fields = [];
@@ -102,6 +115,120 @@ final class LimitCheckerTest extends TestCase
         }
 
         self::assertSame(['The operation selects more than 1000 fields.'], self::check(new Operation(OperationType::Query, $fields)));
+    }
+
+    #[Test]
+    public function oneOrTwoFragmentsAroundEachFieldPassAtTheDepthLimit(): void
+    {
+        $selection = new Field('leaf');
+
+        for ($level = 1; $level < 15; ++$level) {
+            $selection = new Field('level' . $level, selectionSet: [self::fragments(2, $selection)]);
+        }
+
+        self::assertSame([], self::check(new Operation(OperationType::Query, [self::fragments(2, $selection)])));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function fragmentsNestedDeeperThanTwicePerLevelAreRefused(): void
+    {
+        $refused = ['The operation nests inline fragments more than 6 levels deep.'];
+
+        self::assertSame([], self::check(new Operation(OperationType::Query, [self::fragments(6, new Field('a'))]), maxDepth: 3));
+        self::assertSame($refused, self::check(new Operation(OperationType::Query, [self::fragments(7, new Field('a'))]), maxDepth: 3));
+        self::assertSame($refused, self::check(new Operation(OperationType::Query, [self::fragments(4, new Field('a', selectionSet: [self::fragments(3, new Field('b'))]))]), maxDepth: 3));
+        self::assertSame($refused, self::check(new Operation(OperationType::Query, [self::fragments(7, new Field('a')), new Field('b')]), maxDepth: 3));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aHostileFragmentNestingIsRefusedWithoutFollowingIt(): void
+    {
+        self::assertSame(['The operation nests inline fragments more than 30 levels deep.'], self::check(new Operation(OperationType::Query, [self::fragments(5000, new Field('a'))])));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function siblingFragmentsCountTowardsTheSizeLimit(): void
+    {
+        $siblings = static fn(int $count): Operation => new Operation(OperationType::Query, array_map(static fn(int $index): InlineFragment => new InlineFragment([new Field('f' . $index)]), range(1, $count)));
+
+        self::assertSame([], self::check($siblings(500)));
+        self::assertSame(['The operation selects more than 1000 fields.'], self::check($siblings(501)));
+    }
+
+    /** A parser that expands named fragments may share their nodes: 2^25 selections from 25 fragments. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function anOperationThatMultipliesFragmentsIsRefusedAfterTheLimit(): void
+    {
+        $selection = new Field('a');
+
+        for ($level = 0; $level < 25; ++$level) {
+            $selection = new InlineFragment([$selection, $selection]);
+        }
+
+        self::assertSame(['The operation selects more than 1000 fields.'], self::check(new Operation(OperationType::Query, [$selection])));
+    }
+
+    /** @return iterable<string, array{\Closure(mixed): Operation}> */
+    public static function placesOfAValue(): iterable
+    {
+        yield 'argument of a field' => [static fn(mixed $value): Operation => new Operation(OperationType::Query, [new Field('a'), new Field('b', ['x' => 1, 'y' => $value])])];
+        yield 'argument of a nested field' => [static fn(mixed $value): Operation => new Operation(OperationType::Query, [new Field('a', selectionSet: [new InlineFragment([new Field('b', ['y' => $value])])])])];
+        yield 'argument of a directive on a field' => [static fn(mixed $value): Operation => new Operation(OperationType::Query, [new Field('a', directives: [new Directive('skip', ['if' => false]), new Directive('include', ['if' => $value])])])];
+        yield 'argument of a directive on a fragment' => [static fn(mixed $value): Operation => new Operation(OperationType::Query, [new InlineFragment([new Field('a')], directives: [new Directive('include', ['if' => $value])])])];
+        yield 'default of a variable' => [static fn(mixed $value): Operation => new Operation(OperationType::Query, [new Field('a')], variables: [new VariableDefinition('v', 'Int', defaultValue: 1), new VariableDefinition('w', 'Filter', defaultValue: $value)])];
+    }
+
+    /** @param \Closure(mixed): Operation $operation */
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('placesOfAValue')]
+    public function aValueNestedDeeperThanJsonDecodeReadsIsRefused(\Closure $operation): void
+    {
+        $value = static function (int $levels): mixed {
+            $nested = 1;
+
+            for ($level = 0; $level < $levels; ++$level) {
+                $nested = $level % 2 === 0 ? [$nested] : ['first' => 1, 'and' => $nested];
+            }
+
+            return $nested;
+        };
+
+        self::assertSame([], self::check($operation($value(512))));
+        self::assertSame(['The operation nests a value more than 512 levels deep.'], self::check($operation($value(513))));
+        self::assertSame(['The operation nests a value more than 512 levels deep.'], self::check($operation($value(5000))));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aVariableTypeWithTooManyWrappersIsRefused(): void
+    {
+        $operation = static function (int $wrappers): Operation {
+            $type = 'Int';
+
+            for ($count = 0; $count < $wrappers; ++$count) {
+                $type = $count % 2 === 0 ? new NonNullType($type) : new ListType($type);
+            }
+
+            return new Operation(OperationType::Query, [new Field('a')], variables: [new VariableDefinition('v', 'Int'), new VariableDefinition('w', $type)]);
+        };
+
+        self::assertSame([], self::check($operation(32)));
+        self::assertSame(['The operation wraps a variable type more than 32 times.'], self::check($operation(33)));
+        self::assertSame(['The operation wraps a variable type more than 32 times.'], self::check($operation(5000)));
+    }
+
+    private static function fragments(int $count, Selection $selection): Selection
+    {
+        for ($nested = 0; $nested < $count; ++$nested) {
+            $selection = new InlineFragment([$selection]);
+        }
+
+        return $selection;
     }
 
     private static function nested(int $levels): Operation

@@ -71,12 +71,15 @@ defined, resolves name references and validates (`SchemaException`):
 
 `Executor::execute(Operation, variables, rootValue, context)`:
 
-1. `LimitChecker`: depth ≤ `maxDepth` (root fields are level 1, inline
-   fragments add none) and field selections ≤ `maxFields`; on failure,
-   only these errors.
+1. `LimitChecker`: field depth ≤ `maxDepth` (root fields are level 1,
+   inline fragments add none), selections (fields and inline fragments) ≤
+   `maxFields`, inline fragments on one path ≤ 2 × `maxDepth`, argument
+   values and variable defaults ≤ 512 levels, wrappers of a variable type
+   ≤ 32 (ADR-011); on failure, only these errors.
 2. Subscriptions are rejected; the root type of the operation must exist.
 3. `VariableValidator::definitions`, `SelectionValidator` (with
-   `ValueValidator` and `MergeChecker`), `VariableValidator::usages`;
+   `ValueValidator`, and `MergeChecker` once per selection set of a
+   field), `VariableValidator::usages`;
    any error → `ExecutionResult::rejected` (no `data`).
 4. `ValueCoercer::variables` (§6.1.2): defaults, required variables,
    input coercion; any error → rejected with `BAD_USER_INPUT`.

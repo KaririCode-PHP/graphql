@@ -51,7 +51,7 @@ client ─► parser ─► Operation ─► OperationValidator ─► ValueCoer
 
 | Threat | Control in this package | Residual risk | ASVS 5.0 |
 |---|---|---|---|
-| Deep or wide operations exhausting the server | `ExecutionLimits` bounds nesting depth and the number of field selections; checked before any resolver, and the measurement stops at the limits | List sizes are the resolvers' to bound (a `first` argument); the parser must bound the text it reads | V4.3.1 |
+| Deep or wide operations exhausting the server | `ExecutionLimits` bounds the nesting of fields and of inline fragments, and the number of both; `LimitChecker` also bounds the nesting of argument values and of variable types (ADR-011). Checked before any other rule and any resolver; the measurement stops at the limits, and field merging is checked once per selection set of a field | List sizes are the resolvers' to bound (a `first` argument); the parser must bound the size and the nesting of the text it reads, and the JSON decoder the nesting of the variables | V4.3.1 |
 | Schema discovery | No introspection (`__schema`, `__type` fail validation) | `__typename` is answered; field names appear in validation messages for fields the client wrote | V4.3.2 |
 | Internal detail in error messages | Exceptions become "Internal server error.", except `ClientSafe` ones and those of a kariricode/contract family the caller can act on (ADR-008); output coercion errors name the type of a value, never the value; validation messages quote only what the client sent, cut at 64 characters | A `ClientSafe` message, and the message of a Validation, Protocol or NotFound exception, is the application's responsibility | V16.5.1 |
 | Client input in logs | The `getMessage()` of every failure names what the schema defines; a value the client sent (a name in its document, a variable or argument value) is typed data of the failure (`$name`, `$value`), never text of the message, so `onError` and the logs it feeds keep no input of a client; only the client message of a coercion failure prints the value, back to the client that sent it (E-047, ADR-009) | A handler that logs `$value`, or the client message, logs the input | V16.2.5, V16.3 |
@@ -67,7 +67,7 @@ Level 2 is the target. The controls above map to these tests:
 
 | Control | Test |
 |---|---|
-| Depth and size limits, before resolvers | `LimitCheckerTest`, `ExecutorTest::limitsApplyBeforeAnyResolverRuns`, `BlogApiTest::anAbusiveQueryIsRejectedBeforeAnyLoad` |
+| Depth, size and nesting limits, before resolvers | `LimitCheckerTest`, `OperationValidatorTest::aConflictInsideNestedFragmentsIsReportedOnce`, `ExecutorTest::limitsApplyBeforeAnyResolverRuns`, `aHostileFragmentNestingIsRefusedBeforeAnyResolverRuns`, `BlogApiTest::anAbusiveQueryIsRejectedBeforeAnyLoad` |
 | No introspection | `OperationValidatorTest::selectionErrorsAreReported` (introspection cases) |
 | Masked resolver errors, reported to onError | `ExecutorTest::aFieldErrorBecomesNullWithAnErrorAtItsPath`, `aClientSafeExceptionShowsItsOwnMessageAndExtensions` |
 | Output errors carry no values | `ScalarsTest::serializeRejectsWhatWouldLoseInformation` |

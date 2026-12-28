@@ -9,7 +9,7 @@ its specification and its quality records are written down.
 client ─► parser (not in this package) ─► Operation
                                               │
 Executor::execute(operation, variables, root, context)
-  ├── LimitChecker            depth, field selections         ─┐
+  ├── LimitChecker            depth, selections, nesting      ─┐
   ├── SelectionValidator      fields, arguments, fragments,    ├─► errors, no data
   │   ValueValidator          directives, merging, variables   │
   ├── ValueCoercer            variables                       ─┘
@@ -39,6 +39,7 @@ kariricode/router ◄── GraphQLNormalizer: GRAPHQL_QUERY | GRAPHQL_MUTATION 
 | [ADR-008](adr/ADR-008-failure-codes-for-client-faults.md) | A field error the caller can act on keeps its category |
 | [ADR-009](adr/ADR-009-one-class-per-failure.md) | One final class per failure; families by who fixes it |
 | [ADR-010](adr/ADR-010-instruction-lanes.md) | Instruction lanes for execution and input coercion |
+| [ADR-011](adr/ADR-011-what-the-limits-count.md) | What the limits count: fragments, values and variable types |
 | [SPEC-001](spec/SPEC-001-graphql-architecture.md) | Component specification |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Quality record of 5.0.0 against Specification 4.6.0 |

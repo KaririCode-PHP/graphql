@@ -101,8 +101,11 @@ for resource-style APIs, see
   merging, variables and literals are checked before any resolver runs. The
   validator also works alone, to check stored operations in a test, say.
   [ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)
-- **Limits.** Depth, 15 by default, and number of field selections, 1000 by
-  default. [Execution](#execution)
+- **Limits.** Depth of the fields, 15 by default, and number of selections
+  (fields and inline fragments), 1000 by default. The nesting of inline
+  fragments, argument values and variable types is limited too, and all of it is
+  checked before anything else. [Execution](#execution),
+  [ADR-011](docs/adr/ADR-011-what-the-limits-count.md)
 - **Coercion.** Variables and arguments become values of their declared types,
   with defaults; unknown input fields and wrong types are refused.
   [Types and schema](#types-and-schema)
@@ -357,7 +360,8 @@ A mutation is claimed only from POST.
 - Named fragments arrive expanded by the parser, directives other than `@skip` and `@include` are rejected, and an interface cannot implement another interface ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
 - The validator checks the subset of the specification that execution relies on, and field merging for names and arguments only: two merged fields with different sub-selection shapes run with the first one's arguments, where the specification would reject some of those operations ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
 - The package does not parse GraphQL text and ships no adapter for a parser: the application maps the parser's output to the operation model, and bounds the text it reads ([ADR-001](docs/adr/ADR-001-parser-agnostic-execution.md)).
-- Depth (default 15) and field selections (default 1000) are bounded, as written in the document; there is no cost analysis, no time limit, and the size of a list is not counted, so bound lists in the resolvers with an argument such as `first` ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- Depth (default 15) and selections (default 1000) are bounded, as written in the document; there is no cost analysis, no time limit, and the size of a list is not counted, so bound lists in the resolvers with an argument such as `first` ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+- An inline fragment counts as one selection, and one path holds at most twice `maxDepth` of them. Argument values nest at most 512 levels and a variable type has at most 32 list and non-null wrappers; these two limits are fixed ([ADR-011](docs/adr/ADR-011-what-the-limits-count.md)). The number of items in an argument value is not limited, and variables nest as deep as your JSON decoder allows: bound the size of the request.
 - Deferred values batch I/O but run it synchronously, not in parallel, and only resolvers written for `load()` batch ([ADR-006](docs/adr/ADR-006-deferred-values-and-batching.md)). A loader keeps what it loaded, failures included, until it is cleared: one that outlives a request can serve one user's data to another.
 - Authorization is the resolvers' work. The absence of introspection does not hide the schema: a validation error tells the client whether a field exists on a type ([SECURITY.md](SECURITY.md)).
 - A mutation is claimed only from POST ([ADR-002](docs/adr/ADR-002-router-integration.md)).
@@ -510,7 +514,7 @@ composer perf-cachegrind  # instruction counts of the lanes graphql-query and gr
 ## Documentation
 
 - [SPEC-001: KaririCode\GraphQL 6.0](docs/spec/SPEC-001-graphql-architecture.md)
-- [Architecture decision records](docs/adr) (10)
+- [Architecture decision records](docs/adr) (11)
 - [QD-V480-COMPLIANCE: kariricode/graphql](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/graphql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/graphql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)
@@ -518,7 +522,7 @@ composer perf-cachegrind  # instruction counts of the lanes graphql-query and gr
 
 ## Security
 
-Depth and size limits before any resolver; no introspection; resolver
+Limits on depth, size and nesting before any resolver; no introspection; resolver
 messages masked unless `ClientSafe` or of a family that the caller can act on
 ([ADR-008](docs/adr/ADR-008-failure-codes-for-client-faults.md)); output errors name the type of a
 value, never the value; inputs echoed in errors are cut short; mutations

@@ -12,11 +12,13 @@ use KaririCode\GraphQL\Exception\InvalidSettingException;
 
 /**
  * Bounds the operations the executor accepts, before anything resolves:
- * `maxDepth` levels of nested fields (a root field is level 1; inline
- * fragments add no level) and `maxFields` field selections in all,
- * counted in the document, not multiplied by list sizes. An operation
- * over either limit fails validation, so a client cannot make the server
- * walk an unbounded tree.
+ * `maxDepth` levels of nested fields (a root field is level 1) and
+ * `maxFields` selections in all, fields and inline fragments, counted in
+ * the document, not multiplied by list sizes. An inline fragment adds no
+ * field level, but one path may hold at most twice `maxDepth` of them. An
+ * operation over a limit fails validation, so a client cannot make the
+ * server walk an unbounded tree. LimitChecker names the fixed limits on
+ * argument values and variable types.
  *
  * Preconditions: both limits are at least 1; InvalidSettingException
  * otherwise.
@@ -48,7 +50,7 @@ use KaririCode\GraphQL\Exception\InvalidSettingException;
  * ```
  *
  * References: OWASP ASVS 5.0 V4.3.1 (GraphQL depth and amount
- * limiting); ADR-007.
+ * limiting); ADR-007, ADR-011.
  *
  * @api
  */

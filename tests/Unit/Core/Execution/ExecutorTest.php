@@ -32,6 +32,7 @@ use KaririCode\GraphQL\Core\Type\NonNullType;
 use KaririCode\GraphQL\Core\Type\ObjectType;
 use KaririCode\GraphQL\Core\Type\UnionType;
 use LogicException;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -195,6 +196,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFieldErrorBecomesNullWithAnErrorAtItsPath(): void
     {
         $errors = [];
@@ -286,6 +288,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function isTypeOfRejectsAValueOfAnotherType(): void
     {
         $schema = new Schema(new ObjectType('Query', [new FieldDefinition('user', new ObjectType('User', [new FieldDefinition('id', 'ID')], isTypeOf: static fn(mixed $value): bool => is_array($value) && isset($value['id'])), resolver: static fn(): array => ['name' => 'x'])]));
@@ -318,6 +321,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anAbstractTypeThatCannotBeResolvedFailsTheField(): void
     {
         $node = new InterfaceType('Node', [new FieldDefinition('id', 'ID')]);
@@ -335,6 +339,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function argumentErrorsAtRunTimeFailTheFieldWithBadUserInput(): void
     {
         $schema = new Schema(new ObjectType('Query', [new FieldDefinition('day', 'String', [new Argument('date', new NonNullType(new \KaririCode\GraphQL\Core\Type\ScalarType('Date', static fn(mixed $value): mixed => $value, static fn(mixed $value): never => throw new LogicException('internal parser detail'))))], resolver: static fn(): string => 'never')]));
@@ -360,6 +365,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRejectedRequestHasNoData(): void
     {
         $invalid = self::query([new Field('nope')]);
@@ -370,6 +376,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function limitsApplyBeforeAnyResolverRuns(): void
     {
         $calls = 0;
@@ -381,6 +388,38 @@ final class ExecutorTest extends TestCase
 
         self::assertSame(['errors' => [['message' => 'The operation selects more than 1 fields.', 'extensions' => ['code' => 'GRAPHQL_VALIDATION_FAILED']]]], $result->toResponse());
         self::assertSame(0, $calls);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aHostileFragmentNestingIsRefusedBeforeAnyResolverRuns(): void
+    {
+        $calls = 0;
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('a', 'Int', resolver: static function () use (&$calls): int {
+            return ++$calls;
+        })]));
+        $selection = new Field('a');
+
+        for ($level = 0; $level < 5000; ++$level) {
+            $selection = new InlineFragment([$selection]);
+        }
+
+        $result = (new Executor($schema))->execute(new Operation(OperationType::Query, [$selection]));
+
+        self::assertSame(['errors' => [['message' => 'The operation nests inline fragments more than 30 levels deep.', 'extensions' => ['code' => 'GRAPHQL_VALIDATION_FAILED']]]], $result->toResponse());
+        self::assertSame(0, $calls);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function whatTheClientDidNotSelectStaysOutOfTheResponse(): void
+    {
+        $account = new ObjectType('Account', [new FieldDefinition('id', 'ID'), new FieldDefinition('token', 'String')]);
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('account', $account, resolver: static fn(): array => ['id' => 1, 'token' => 'hunter2', 'internalNote' => 'vip'])]));
+
+        $response = (new Executor($schema))->execute(new Operation(OperationType::Query, [new Field('account', selectionSet: [new Field('id')])]))->toResponse();
+
+        self::assertSame(['data' => ['account' => ['id' => '1']]], $response);
     }
 
     #[Test]

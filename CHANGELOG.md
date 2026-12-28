@@ -6,6 +6,15 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- The limits cover every part of an operation that is walked recursively (ASVS V4.3.1): an inline
+  fragment counts towards `maxFields`, and the nesting of inline fragments, argument values and
+  variable types is bounded (ADR-011). An application with an operation whose fields and inline
+  fragments together exceed `maxFields` raises that limit.
+- Field merging is checked once per selection set of a field, and a conflict inside an inline fragment
+  is reported once.
+
 ### Changed
 
 - Adopt the admitted KaririCode DevKit 1.14.0 and its first-party cognitive
