@@ -23,6 +23,12 @@ follows [Semantic Versioning](https://semver.org/).
   changes neither the current runtime lock, the workload, modes nor
   the 1% tolerance.
 
+### Documentation
+
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101). The DataLoader example runs and
+  shows one batch, and *Limits* names the parser that the application brings.
+
 ## [6.0.2] — 2026-12-20
 
 ### Documentation

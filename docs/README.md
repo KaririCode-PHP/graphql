@@ -1,8 +1,11 @@
 # KaririCode\GraphQL — Documentation
 
+How `kariricode/graphql` executes an operation, and where each of its decisions,
+its specification and its quality records are written down.
+
 ## Architecture
 
-```
+```text
 client ─► parser (not in this package) ─► Operation
                                               │
 Executor::execute(operation, variables, root, context)
