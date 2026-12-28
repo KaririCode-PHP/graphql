@@ -1,6 +1,6 @@
 # Security Policy — kariricode/graphql
 
-Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
+Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0,
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
 Specification 4.8.1 §20–§24 and §32.
 
