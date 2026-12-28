@@ -19,7 +19,9 @@ use KaririCode\GraphQL\Contract\LeafType;
  * InvalidOutputValueException::notRepresentable() and the parser
  * InvalidInputValueException::notRepresentable(): their client messages
  * read as graphql-js words them. Any other exception from the parser
- * reaches the client as 'Expected type "Date".'. The five
+ * reaches the client as 'Expected type "Date".'. An argument for which the
+ * parser returned an object other than an enum case is parsed again for
+ * each object that holds the field; any other is parsed once. The five
  * built-in scalars come from ScalarTypeName::type() and are always part
  * of a schema; fields reference them by name ('Int', 'String').
  *

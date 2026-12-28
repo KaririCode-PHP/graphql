@@ -10,11 +10,8 @@ use KaririCode\GraphQL\Core\Definition\Argument;
 use KaririCode\GraphQL\Core\Definition\Undefined;
 use KaririCode\GraphQL\Core\Error\ErrorList;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
-use KaririCode\GraphQL\Core\Language\EnumLiteral;
-use KaririCode\GraphQL\Core\Language\Variable;
 use KaririCode\GraphQL\Core\Language\VariableDefinition;
 use KaririCode\GraphQL\Core\Schema\Schema;
-use KaririCode\GraphQL\Core\Type\EnumType;
 use KaririCode\GraphQL\Core\Type\InputObjectType;
 use KaririCode\GraphQL\Core\Type\ListType;
 use KaririCode\GraphQL\Core\Type\NonNullType;
@@ -110,22 +107,7 @@ final readonly class ValueCoercer
      */
     public function arguments(array $definitions, array $nodes, array $variables): array
     {
-        $coerced = [];
-
-        foreach ($definitions as $argument) {
-            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced argument has any value (E-077). */
-            $value = array_key_exists($argument->name, $nodes) ? $this->argument(argument: $argument, node: $nodes[$argument->name], variables: $variables) : Undefined::Value;
-
-            if ($value !== Undefined::Value) {
-                $coerced += [$argument->name => $value];
-            } elseif ($argument->hasDefault()) {
-                $coerced += [$argument->name => $argument->defaultValue];
-            } elseif ($argument->type instanceof NonNullType) {
-                throw InvalidInputValueException::argumentNotProvided(argument: $argument->name, type: Notation::of($argument->type));
-            }
-        }
-
-        return $coerced;
+        return (new LiteralCoercer($this->schema))->arguments(definitions: $definitions, nodes: $nodes, variables: $variables);
     }
 
     /**
@@ -137,27 +119,7 @@ final readonly class ValueCoercer
      */
     public function literal(mixed $node, Type|string $type, array $variables): mixed
     {
-        if ($node instanceof Variable) {
-            return array_key_exists($node->name, $variables) ? $variables[$node->name] : Undefined::Value;
-        }
-
-        $type = $this->schema->resolve($type);
-
-        if ($type instanceof NonNullType) {
-            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced literal has any value (E-077). */
-            $value = $this->literal(node: $node, type: $type->ofType, variables: $variables);
-
-            return $value === null ? throw InvalidInputValueException::nullForNonNull(value: $node, path: '', type: Notation::of($type)) : $value;
-        }
-
-        return match (true) {
-            $node === null => null,
-            $type instanceof ListType => $this->literalList(node: $node, itemType: $type->ofType, variables: $variables),
-            $type instanceof InputObjectType => $this->literalObject(node: $node, type: $type, variables: $variables),
-            $type instanceof EnumType => $node instanceof EnumLiteral ? self::leaf(type: $type, value: $node->name, node: $node) : throw InvalidInputValueException::notAnEnumLiteral(value: $node, type: $type->name),
-            $type instanceof LeafType => $node instanceof EnumLiteral ? throw InvalidInputValueException::unexpectedEnumLiteral(value: $node, type: Notation::of($type)) : self::leaf(type: $type, value: $node, node: $node),
-            default => throw InvalidInputValueException::notAnInputType(value: $node, path: '', type: Notation::of($type)),
-        };
+        return (new LiteralCoercer($this->schema))->literal(node: $node, type: $type, variables: $variables);
     }
 
     /** @param array<string, mixed> $inputs */
@@ -246,108 +208,6 @@ final readonly class ValueCoercer
         }
 
         return $coerced;
-    }
-
-    /** @param array<string, mixed> $variables */
-    private function argument(Argument $argument, mixed $node, array $variables): mixed
-    {
-        try {
-            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced literal has any value (E-077). */
-            $value = $this->literal(node: $node, type: $argument->type, variables: $variables);
-        } catch (InvalidInputValueException $error) {
-            throw InvalidInputValueException::argumentInvalid(argument: $argument->name, previous: $error);
-        }
-
-        if ($value === null && $argument->type instanceof NonNullType) {
-            throw InvalidInputValueException::argumentNull(argument: $argument->name, type: Notation::of($argument->type));
-        }
-
-        return $value;
-    }
-
-    /**
-     * @param array<string, mixed> $variables
-     *
-     * @return list<mixed>
-     */
-    private function literalList(mixed $node, Type|string $itemType, array $variables): array
-    {
-        $items = is_array($node) && array_is_list($node) ? $node : [$node];
-        $values = [];
-
-        /** @var mixed $item Psalm reports a mixed assignment without it; a list literal holds any literals (E-077). */
-        foreach ($items as $item) {
-            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced literal has any value (E-077). */
-            $value = $this->literal(node: $item, type: $itemType, variables: $variables);
-            array_push($values, $value === Undefined::Value ? null : $value);
-        }
-
-        return $values;
-    }
-
-    /**
-     * @param array<string, mixed> $variables
-     *
-     * @return array<string, mixed>
-     */
-    private function literalObject(mixed $node, InputObjectType $type, array $variables): array
-    {
-        if (!is_array($node)) {
-            throw InvalidInputValueException::notAnObject(value: $node, path: '', type: $type->name);
-        }
-
-        if ($node !== [] && array_is_list($node)) {
-            throw InvalidInputValueException::notAnObject(value: $node, path: '', type: $type->name);
-        }
-
-        $coerced = [];
-
-        foreach ($type->fields as $field) {
-            /** @var mixed $value Psalm reports a mixed assignment without it; a coerced input field has any value (E-077). */
-            $value = $this->literalField(field: $field, node: $node, variables: $variables);
-
-            if ($value !== Undefined::Value) {
-                $coerced += [$field->name => $value];
-            }
-        }
-
-        return $coerced;
-    }
-
-    /**
-     * The value of one input object field written as a literal, its
-     * default, or Undefined::Value when it is absent and optional.
-     *
-     * @param array<array-key, mixed> $node
-     * @param array<string, mixed> $variables
-     */
-    private function literalField(Argument $field, array $node, array $variables): mixed
-    {
-        /** @var mixed $value Psalm reports a mixed assignment without it; a coerced input field has any value (E-077). */
-        $value = array_key_exists($field->name, $node) ? $this->literal(node: $node[$field->name], type: $field->type, variables: $variables) : Undefined::Value;
-
-        if ($value === Undefined::Value && $field->hasDefault()) {
-            return $field->defaultValue;
-        }
-
-        if ($value === Undefined::Value && $field->type instanceof NonNullType) {
-            throw InvalidInputValueException::fieldNotProvided(value: $node, path: '', field: $field->name, type: Notation::of($field->type));
-        }
-
-        if ($value === null && $field->type instanceof NonNullType) {
-            throw InvalidInputValueException::fieldNull(value: $node, field: $field->name, type: Notation::of($field->type));
-        }
-
-        return $value;
-    }
-
-    private static function leaf(LeafType $type, mixed $value, mixed $node): mixed
-    {
-        try {
-            return $type->parseValue($value);
-        } catch (Throwable $error) {
-            throw InvalidInputValueException::notParsed(value: $node, path: '', type: Notation::of($type), previous: $error);
-        }
     }
 
     private static function leafAt(LeafType $type, mixed $value, string $path): mixed

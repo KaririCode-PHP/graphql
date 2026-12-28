@@ -34,8 +34,9 @@ use Throwable;
 /**
  * Executes a validated operation once. Root fields run in document order
  * (serially for a mutation: each waits for the previous one, Deferred
- * values included); each field's arguments are coerced, its resolver
- * called and its value completed against its type: non-null checked,
+ * values included); each field's arguments are coerced, once for all the
+ * items of a list (ADR-011), its resolver called and its value completed
+ * against its type: non-null checked,
  * lists completed item by item, leaves serialized, objects and abstract
  * types executed as sub-selections. A field that fails becomes null with
  * one error at its path, among the first hundred of the response
@@ -59,7 +60,7 @@ use Throwable;
  *
  * References: GraphQL October 2021 §6.2–§6.4 (executing operations,
  * selection sets and fields) and §6.4.4 (handling field errors);
- * ADR-005; ADR-006; ADR-012.
+ * ADR-005; ADR-006; ADR-011; ADR-012.
  */
 final class Run
 {
@@ -69,7 +70,7 @@ final class Run
 
     private readonly FieldCollector $collector;
 
-    private readonly ValueCoercer $coercer;
+    private readonly FieldArguments $arguments;
 
     private readonly Schema $schema;
 
@@ -80,7 +81,7 @@ final class Run
         $this->errors = new ErrorList();
         $this->queue = new Queue();
         $this->collector = new FieldCollector($scope->schema, $scope->variables);
-        $this->coercer = new ValueCoercer($scope->schema);
+        $this->arguments = new FieldArguments($scope);
     }
 
     public function execute(ObjectType $root): ExecutionResult
@@ -198,7 +199,7 @@ final class Run
 
     private function resolve(FieldDefinition $definition, mixed $source, Field $node, ResolveInfo $info): mixed
     {
-        $arguments = $this->coercer->arguments(definitions: $definition->arguments, nodes: $node->arguments, variables: $this->scope->variables);
+        $arguments = $this->arguments->of($definition, $node);
         $resolver = $definition->resolver;
 
         if ($resolver instanceof Resolver) {
