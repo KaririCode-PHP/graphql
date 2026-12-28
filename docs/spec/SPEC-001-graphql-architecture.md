@@ -115,7 +115,7 @@ null to its parent (`Bubble`), up to `data`.
 | Input | Variables (JSON values) | Literals |
 |---|---|---|
 | NonNull | null rejected | null rejected; a variable passes its value |
-| List | a non-list is a list of one | a non-list is a list of one; absent variables in items are null |
+| List | a non-list is a list of one | a non-list is a list of one; an absent variable in an item is null, and a null in a list of non-null items is rejected |
 | Input object | a map; unknown fields rejected; defaults; required fields | the same; absent variables leave the field to its default |
 | Enum | a name string | an `EnumLiteral` |
 | Scalar | `parseValue()` | `parseValue()`; an `EnumLiteral` is rejected |

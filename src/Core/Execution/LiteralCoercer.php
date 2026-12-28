@@ -152,6 +152,11 @@ final class LiteralCoercer
         foreach ($items as $item) {
             /** @var mixed $value Psalm reports a mixed assignment without it; a coerced literal has any value (E-077). */
             $value = $this->literal(node: $item, type: $itemType, variables: $variables);
+
+            if (($value === null || $value === Undefined::Value) && $itemType instanceof NonNullType) {
+                throw InvalidInputValueException::nullForNonNull(value: null, path: '', type: Notation::of($itemType));
+            }
+
             array_push($values, $value === Undefined::Value ? null : $value);
         }
 

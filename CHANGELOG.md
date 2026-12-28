@@ -56,6 +56,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A null in a list of non-null items is refused also when a variable carries it, as the GraphQL
+  specification asks: the field fails with `BAD_USER_INPUT`. Before, its resolver got the null. This
+  concerns operations that use a nullable variable with a default as an item of such a list: a client
+  that wants the default leaves the variable out.
 - Composer requires `ext-mbstring`: the printer of error values calls it, so an installation without
   it failed at run time.
 

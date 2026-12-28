@@ -27,6 +27,7 @@ use KaririCode\GraphQL\Core\Schema\Schema;
 use KaririCode\GraphQL\Tests\Support\Blog;
 use KaririCode\GraphQL\Tests\Support\NotFound;
 use KaririCode\GraphQL\Core\Type\EnumType;
+use KaririCode\GraphQL\Core\Type\InputObjectType;
 use KaririCode\GraphQL\Core\Type\InterfaceType;
 use KaririCode\GraphQL\Core\Type\ListType;
 use KaririCode\GraphQL\Core\Type\NonNullType;
@@ -363,6 +364,34 @@ final class ExecutorTest extends TestCase
             ['errors' => [['message' => 'Argument "word" of non-null type "String!" must not be null.', 'path' => ['echo'], 'extensions' => ['code' => 'BAD_USER_INPUT']]], 'data' => ['echo' => null]],
             (new Executor($schema))->execute($operation, ['w' => null])->toResponse(),
         );
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aNullInAListOfNonNullItemsNeverReachesTheResolver(): void
+    {
+        $words = new ListType(new NonNullType('String'));
+        $filter = new InputObjectType('Filter', [new Argument('words', $words)]);
+        $literal = ['a', new Variable('w')];
+
+        foreach (['words' => $literal, 'filter' => ['words' => $literal]] as $argument => $value) {
+            /** @var ArrayObject<int, mixed> $received */
+            $received = new ArrayObject();
+            $resolver = static function (mixed $source, array $arguments) use ($received): int {
+                $received->append($arguments);
+
+                return 1;
+            };
+            $schema = new Schema(new ObjectType('Query', [new FieldDefinition('find', 'Int', [new Argument('words', $words), new Argument('filter', $filter)], resolver: $resolver)]));
+            $operation = new Operation(OperationType::Query, [new Field('find', [$argument => $value])], variables: [new VariableDefinition('w', 'String', 'b')]);
+
+            self::assertSame(['data' => ['find' => 1]], (new Executor($schema))->execute($operation)->toResponse());
+            self::assertSame(
+                ['errors' => [['message' => "Argument \"{$argument}\" has invalid value null; Expected non-nullable type \"String!\" not to be null.", 'path' => ['find'], 'extensions' => ['code' => 'BAD_USER_INPUT']]], 'data' => ['find' => null]],
+                (new Executor($schema))->execute($operation, ['w' => null])->toResponse(),
+            );
+            self::assertCount(1, $received);
+        }
     }
 
     #[Test]
