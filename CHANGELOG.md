@@ -30,8 +30,8 @@ follows [Semantic Versioning](https://semver.org/).
   field by the `path` of its error needs aliases of up to 64 characters. `onError` still receives
   every field error, with the same cut `path`.
 - The checks of variable usages no longer slow down with the number of variables of an unknown type.
-- An error that prints a string or a name of the request reads only the part that it prints, so its cost
-  no longer grows with the length of the text.
+- An error that prints a value of the request reads only the printed part of each string and name in it,
+  so its cost no longer grows with their length.
 
 ### Changed
 

@@ -24,9 +24,9 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
  * fields whose parents are different object types never apply to the
  * same value and may differ. A field that conflicts is reported once.
  * Simplified from the specification: the sub-selections of merged fields
- * and their response shapes are not compared (ADR-007). A field is
- * compared with the first of its key only, so a conflict is missed when
- * that first field belongs to another object type.
+ * and their response shapes are not compared (ADR-007). In each scope a
+ * field is compared with the first of its key only, so a conflict may be
+ * missed when that first field belongs to another object type.
  *
  * Preconditions: the operation is within the limits (LimitChecker ran):
  * the check recurses as deep as the fragments and the arguments nest.
