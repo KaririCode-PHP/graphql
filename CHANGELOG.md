@@ -27,9 +27,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 - The tests that expect a refusal form the suite `fail-closed`, which `composer security` runs.
 
-- Adopt the admitted KaririCode DevKit 1.14.0 and its first-party cognitive
-  complexity checks (Specification 4.10.1, E-099), replacing the abandoned
-  external rule. CI PHAR pins and the tool lock are updated; the analysis
+- The project uses KaririCode DevKit 1.14.0, whose own cognitive complexity
+  checks (Specification 4.10.1, E-099) replace the abandoned external rule.
+  CI PHAR pins and the tool lock are updated; the analysis
   scope and complexity limits are unchanged.
 
 - Refresh the instruction baseline exclusively from unchanged main
