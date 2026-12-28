@@ -506,7 +506,7 @@ release that [ci.yml](.github/workflows/ci.yml) pins by version and SHA-256, the
 composer install     # the runtime dependencies, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the suites, mutation
-composer security    # validate, audit of both locks, secret scan
+composer security    # validate, audit of both locks, secret scan, fail-closed suite
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 composer perf-cachegrind  # instruction counts of the lanes graphql-query and graphql-input (§13.4; needs Valgrind)
 ```

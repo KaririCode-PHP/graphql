@@ -23,6 +23,7 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
 use KaririCode\GraphQL\Core\Type\ScalarType;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -92,6 +93,7 @@ final class ValueCoercerTest extends TestCase
 
     /** @param array<string, mixed> $inputs */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('rejectedVariables')]
     public function variablesThatDoNotCoerceAreReportedOneByOne(VariableDefinition $definition, array $inputs, string $message): void
     {
@@ -113,6 +115,7 @@ final class ValueCoercerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRequiredArgumentMustBePresentAndNotNull(): void
     {
         $definitions = [new Argument('id', new NonNullType('ID'))];
@@ -163,6 +166,7 @@ final class ValueCoercerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('rejectedLiterals')]
     public function literalsThatDoNotCoerceAreRejected(mixed $literal, string $type, string $message): void
     {
@@ -184,6 +188,7 @@ final class ValueCoercerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anOutputTypeIsNotAnInputType(): void
     {
         $user = new ObjectType('User', [new FieldDefinition('id', 'ID')]);

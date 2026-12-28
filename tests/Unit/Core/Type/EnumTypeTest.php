@@ -10,6 +10,7 @@ use KaririCode\GraphQL\Exception\GqlCode;
 use KaririCode\GraphQL\Exception\InvalidInputValueException;
 use KaririCode\GraphQL\Exception\SchemaException;
 use KaririCode\GraphQL\Core\Type\EnumType;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -75,6 +76,7 @@ final class EnumTypeTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function parseRejectsUnknownNamesAndNonStrings(): void
     {
         $status = new EnumType('Status', ['ACTIVE']);

@@ -10,6 +10,7 @@ use KaririCode\GraphQL\Exception\GqlCode;
 use KaririCode\GraphQL\Core\Type\Scalars;
 use KaririCode\GraphQL\Core\Type\ScalarType;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -98,6 +99,7 @@ final class ScalarsTest extends TestCase
 
     /** An output error names the type of the value, never the value itself. */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('unserializable')]
     public function serializeRejectsWhatWouldLoseInformation(string $scalar, mixed $value, string $message): void
     {
@@ -150,6 +152,7 @@ final class ScalarsTest extends TestCase
 
     /** An input error quotes the input: the client sent it. */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('unparsable')]
     public function parseRejectsOtherKinds(string $scalar, mixed $value, string $message): void
     {

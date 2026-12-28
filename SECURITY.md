@@ -63,7 +63,9 @@ client ─► parser ─► Operation ─► OperationValidator ─► ValueCoer
 
 ## ASVS 5.0
 
-Level 2 is the target. The controls above map to these tests:
+The package declares level 2. The controls above map to the tests below. Those
+that send a hostile operation or inject a fault and expect a refusal form the
+suite `fail-closed`: `kcode test --group=fail-closed`, part of `composer security`.
 
 | Control | Test |
 |---|---|
@@ -72,10 +74,10 @@ Level 2 is the target. The controls above map to these tests:
 | Masked resolver errors, reported to onError | `ExecutorTest::aFieldErrorBecomesNullWithAnErrorAtItsPath`, `aClientSafeExceptionShowsItsOwnMessageAndExtensions` |
 | Output errors carry no values | `ScalarsTest::serializeRejectsWhatWouldLoseInformation` |
 | No client input in messages | `NamedConstructorsTest::aRefusedValueStaysOutOfEveryMessage`, `LanguageTest::aModelNoDocumentCanProduceIsRejected` |
-| Only selected fields reach the response | `ExecutorTest::fieldsResolveInDocumentOrderWithAliases`, `BlogApiTest` |
+| Only selected fields reach the response | `ExecutorTest::whatTheClientDidNotSelectStaysOutOfTheResponse`, `fieldsResolveInDocumentOrderWithAliases`, `BlogApiTest` |
 | Input coerced before resolvers | `ValueCoercerTest`, `OperationValidatorTest::literalArgumentValuesAreCheckedAgainstTheirTypes` |
 | Mutations only over POST | `GraphQLNormalizerTest::otherRequestsAreLeftToOtherNormalizers` |
-| Per-request caches | `DataLoaderTest`, the conformance rule on static state |
+| Per-request caches | `DataLoaderTest::aLoaderNeverServesWhatAnotherOneHolds`, the conformance rule on static state |
 | No secrets committed | `kcode secret:scan` and its self-test |
 
 ## Supply Chain
@@ -87,7 +89,7 @@ Level 2 is the target. The controls above map to these tests:
   Composer home, with no path repository.
 - `composer security` validates the manifest and the lock, audits the
   runtime lock and the toolchain lock (`.kcode/composer.lock`) for
-  advisories, and scans the tree for secrets.
+  advisories, scans the tree for secrets and runs the `fail-closed` suite.
 - `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build
   artifact.
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a

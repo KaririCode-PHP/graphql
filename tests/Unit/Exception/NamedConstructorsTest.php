@@ -38,6 +38,7 @@ use KaririCode\GraphQL\Exception\SchemaException;
 use KaririCode\GraphQL\Exception\UnknownTypeException;
 use KaririCode\GraphQL\Exception\UnsupportedRequestException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -188,6 +189,7 @@ final class NamedConstructorsTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRefusedValueStaysOutOfEveryMessage(): void
     {
         $typed = 'what-the-client-typed';
