@@ -50,7 +50,19 @@ use KaririCode\GraphQL\Exception\ReservedTypeSystemNameException;
  *
  * Example:
  *
- *     (new SchemaValidator($schema))->validate();
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Schema\SchemaValidator;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('total', 'Int')]));
+ *
+ * // the constructor of Schema already ran it, so a built schema passes again
+ * (new SchemaValidator($schema))->validate();
+ *
+ * assert($schema->type('Query') !== null);
+ * ```
  *
  * References: GraphQL October 2021 §3.6.2, §3.7.2, §3.8.1, §3.9.1 and
  * §3.10.1 (type validation).

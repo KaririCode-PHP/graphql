@@ -34,8 +34,26 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
  *
  * Example:
  *
- *     // { user(id: 1) { name } user(id: 2) { name } } -> conflict
- *     (new MergeChecker($schema, $context))->check($queryType, $selections);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Core\Validation\Context;
+ * use KaririCode\GraphQL\Core\Validation\MergeChecker;
+ *
+ * $query = new ObjectType('Query', [new FieldDefinition('order', 'Int', [new Argument('id', 'ID')])]);
+ * $context = new Context();
+ *
+ * // { order(id: 1) order(id: 2) }
+ * (new MergeChecker(new Schema($query), $context))->check($query, [
+ *     new Field('order', ['id' => 1]),
+ *     new Field('order', ['id' => 2]),
+ * ]);
+ *
+ * assert(str_contains($context->errors()[0]->message, 'they have differing arguments'));
+ * ```
  *
  * References: GraphQL October 2021 §5.3.2 (field selection merging).
  *

@@ -32,7 +32,19 @@ use KaririCode\GraphQL\Enum\DocumentElement;
  *
  * Example:
  *
- *     new Field(name: 'user', alias: '1st');   // InvalidDocumentNameException GQL_2630
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\InvalidDocumentNameException;
+ *
+ * try {
+ *     new Field('user', alias: '1st');
+ * } catch (InvalidDocumentNameException $refused) {
+ *     assert($refused->errorCode === GqlCode::InvalidDocumentName);
+ *     assert($refused->name === '1st');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §2.1.9 (names); KaririCode
  * Specification 4.8.1 §8.4; ADR-004, ADR-009.

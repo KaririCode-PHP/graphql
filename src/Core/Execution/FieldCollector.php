@@ -35,7 +35,27 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
  *
  * Example:
  *
- *     $fields = $collector->collect($queryType, $operation->selectionSet); // ['user' => [Field, ...]]
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\FieldCollector;
+ * use KaririCode\GraphQL\Core\Language\Directive;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Variable;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $query = new ObjectType('Query', [new FieldDefinition('total', 'Int')]);
+ * $collector = new FieldCollector(new Schema($query), variables: ['withTax' => false]);
+ *
+ * $fields = $collector->collect($query, [
+ *     new Field('total'),
+ *     new Field('total', alias: 'gross', directives: [
+ *         new Directive('include', ['if' => new Variable('withTax')]),
+ *     ]),
+ * ]);
+ *
+ * assert(array_keys($fields) === ['total']);
+ * ```
  *
  * References: GraphQL October 2021 §6.3.2 (CollectFields,
  * DoesFragmentTypeApply) and §3.13 (@skip, @include).

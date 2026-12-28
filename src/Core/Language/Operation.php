@@ -29,13 +29,33 @@ use KaririCode\GraphQL\Exception\EmptySelectionSetException;
  *
  * Example:
  *
- *     // query UserName($id: ID!) { user(id: $id) { name } }
- *     $operation = new Operation(
- *         OperationType::Query,
- *         [new Field('user', arguments: ['id' => new Variable('id')], selectionSet: [new Field('name')])],
- *         name: 'UserName',
- *         variables: [new VariableDefinition('id', new NonNullType('ID'))],
- *     );
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Language\Variable;
+ * use KaririCode\GraphQL\Core\Language\VariableDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * // query OrderTotal($id: ID!) { order(id: $id) }
+ * $query = new Operation(
+ *     OperationType::Query,
+ *     [new Field('order', arguments: ['id' => new Variable('id')])],
+ *     name: 'OrderTotal',
+ *     variables: [new VariableDefinition('id', new NonNullType('ID'))],
+ * );
+ * $schema = new Schema(new ObjectType('Query', [
+ *     new FieldDefinition('order', 'Int', [new Argument('id', new NonNullType('ID'))],
+ *         static fn (mixed $root, array $args): int => ['42' => 1990][$args['id']]),
+ * ]));
+ *
+ * assert((new Executor($schema))->execute($query, ['id' => '42'])->data === ['order' => 1990]);
+ * ```
  *
  * References: GraphQL October 2021 §2.3 (operations) and §6.1
  * (executing requests).

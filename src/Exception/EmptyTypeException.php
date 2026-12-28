@@ -30,7 +30,18 @@ use KaririCode\GraphQL\Enum\SchemaElement;
  *
  * Example:
  *
- *     new ObjectType(name: 'Query', fields: []);   // EmptyTypeException GQL_2606
+ * ```php
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\EmptyTypeException;
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', []));
+ * } catch (EmptyTypeException $refused) {
+ *     assert($refused->typeName === 'Query');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10 (type
  * validation); KaririCode Specification 4.8.1 §8.4; ADR-004, ADR-009.

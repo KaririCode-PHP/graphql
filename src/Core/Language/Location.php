@@ -23,7 +23,24 @@ use KaririCode\GraphQL\Exception\InvalidLocationException;
  *
  * Example:
  *
- *     new Field('name', location: new Location(line: 3, column: 5));
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Location;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('total', 'Int')]));
+ * $field = new Field('totl', location: new Location(line: 3, column: 5));
+ * $query = new Operation(OperationType::Query, [$field]);
+ *
+ * $error = (new Executor($schema))->execute($query)->errors[0]->toResponse();
+ *
+ * assert($error['locations'] === [['line' => 3, 'column' => 5]]);
+ * ```
  *
  * References: GraphQL October 2021 §7.1.2 (error result format,
  * locations).

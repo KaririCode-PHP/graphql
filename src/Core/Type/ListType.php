@@ -27,7 +27,28 @@ use KaririCode\GraphQL\Contract\Type;
  *
  * Example:
  *
- *     new ListType(new NonNullType('String')); // [String!]
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ListType;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\Notation;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $tags = new ListType(new NonNullType('String'));
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('tags', $tags)]));
+ * $query = new Operation(OperationType::Query, [new Field('tags')]);
+ *
+ * $root = ['tags' => new ArrayIterator(['new'])];
+ * $result = (new Executor($schema))->execute($query, rootValue: $root);
+ *
+ * assert(Notation::of($tags) === '[String!]');
+ * assert($result->data === ['tags' => ['new']]);
+ * ```
  *
  * References: GraphQL October 2021 §3.11 (list).
  *

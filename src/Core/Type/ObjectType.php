@@ -29,10 +29,19 @@ use KaririCode\GraphQL\Core\Definition\FieldDefinition;
  *
  * Example:
  *
- *     $user = new ObjectType('User', [
- *         new FieldDefinition('id', new NonNullType('ID')),
- *         new FieldDefinition('name', 'String'),
- *     ], interfaces: ['Node']);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $user = new ObjectType('User', [
+ *     new FieldDefinition('id', new NonNullType('ID')),
+ *     new FieldDefinition('name', 'String'),
+ * ], interfaces: ['Node']);
+ *
+ * assert($user->field('name')?->type === 'String');
+ * assert($user->implements('Node'));
+ * ```
  *
  * References: GraphQL October 2021 §3.6 (objects) and §3.7 (interfaces).
  *

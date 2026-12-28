@@ -47,7 +47,20 @@ use Throwable;
  *
  * Example:
  *
- *     $arguments = $coercer->arguments($definition->arguments, $field->arguments, $variables); // ['first' => 10]
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\ValueCoercer;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('total', 'Int')]));
+ * $definitions = [new Argument('first', 'Int', defaultValue: 10), new Argument('sku', 'ID')];
+ *
+ * $arguments = (new ValueCoercer($schema))->arguments($definitions, ['sku' => 7], variables: []);
+ *
+ * assert($arguments === ['first' => 10, 'sku' => '7']);
+ * ```
  *
  * References: GraphQL October 2021 §6.1.2 (CoerceVariableValues), §6.4.1
  * (CoerceArgumentValues) and §3.10 (input coercion).

@@ -27,7 +27,28 @@ use KaririCode\GraphQL\Exception\EmptySelectionSetException;
  *
  * Example:
  *
- *     new InlineFragment([new Field('title')], typeCondition: 'Post');
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\InlineFragment;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $book = new ObjectType('Book', [new FieldDefinition('title', 'String')]);
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('book', $book)]));
+ * $query = new Operation(OperationType::Query, [
+ *     new Field('book', selectionSet: [
+ *         new InlineFragment([new Field('title')], typeCondition: 'Book'),
+ *     ]),
+ * ]);
+ *
+ * $result = (new Executor($schema))->execute($query, rootValue: ['book' => ['title' => 'Dune']]);
+ *
+ * assert($result->data === ['book' => ['title' => 'Dune']]);
+ * ```
  *
  * References: GraphQL October 2021 §2.8.2 (inline fragments) and
  * §6.3.2 (DoesFragmentTypeApply).

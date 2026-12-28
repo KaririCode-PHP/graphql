@@ -40,7 +40,28 @@ use Throwable;
  *
  * Example:
  *
- *     $values->validate(value: ['first' => 'ten'], type: $filterType, locationDefault: false, location: $field->location); // Expected value of type "Int", found "ten"; ...
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\InputObjectType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Core\Validation\Context;
+ * use KaririCode\GraphQL\Core\Validation\ValueValidator;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('total', 'Int')]));
+ * $context = new Context();
+ * $filter = new InputObjectType('OrderFilter', [new Argument('first', 'Int')]);
+ *
+ * (new ValueValidator($schema, $context))->validate(
+ *     value: ['first' => 'ten'],
+ *     type: $filter,
+ *     locationDefault: false,
+ *     location: null,
+ * );
+ *
+ * assert(str_contains($context->errors()[0]->message, 'found "ten"'));
+ * ```
  *
  * References: GraphQL October 2021 §5.6.1 (values of correct type) and
  * §5.6.4 (input object required fields).

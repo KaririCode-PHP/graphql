@@ -29,7 +29,18 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     (new GraphQLNormalizer())->normalize($jsonRequest);   // UnsupportedRequestException GQL_2680
+ * ```php
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\UnsupportedRequestException;
+ * use KaririCode\GraphQL\Integration\GraphQLNormalizer;
+ *
+ * try {
+ *     (new GraphQLNormalizer())->normalize(new stdClass());
+ * } catch (UnsupportedRequestException $refused) {
+ *     assert($refused->errorCode === GqlCode::UnsupportedRequest);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-002; KaririCode Specification 4.8.1 §8.4; ADR-004,
  * ADR-009.

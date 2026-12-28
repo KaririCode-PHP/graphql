@@ -42,7 +42,23 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
  *
  * Example:
  *
- *     (new SelectionValidator($schema, $context))->selections($schema->query, $operation->selectionSet);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Core\Validation\Context;
+ * use KaririCode\GraphQL\Core\Validation\SelectionValidator;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('total', 'Int')]));
+ * $context = new Context();
+ *
+ * (new SelectionValidator($schema, $context))->selections($schema->query, [
+ *     new Field('total', selectionSet: [new Field('cents')]),
+ * ]);
+ *
+ * assert(count($context->errors()) === 1);   // a leaf field takes no selection set
+ * ```
  *
  * References: GraphQL October 2021 §5.3 (fields), §5.4 (arguments),
  * §5.5.1–§5.5.2.3 (fragments on composite types, spread is possible) and

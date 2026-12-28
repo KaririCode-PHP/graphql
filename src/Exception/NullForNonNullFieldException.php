@@ -32,8 +32,29 @@ use KaririCode\GraphQL\Core\Error\GraphQLError;
  *
  * Example:
  *
- *     // User.name: String!, its resolver returns null
- *     NullForNonNullFieldException::nullReturned('User.name');   // Cannot return null for non-nullable field User.name.
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ * use KaririCode\GraphQL\Exception\NullForNonNullFieldException;
+ *
+ * $reported = null;
+ * $name = new FieldDefinition('name', new NonNullType('String'));
+ * $schema = new Schema(new ObjectType('Query', [$name]));
+ * $executor = new Executor($schema, onError: static function (Throwable $e) use (&$reported): void {
+ *     $reported = $e;
+ * });
+ *
+ * $result = $executor->execute(new Operation(OperationType::Query, [new Field('name')]));
+ *
+ * assert($reported instanceof NullForNonNullFieldException && $reported->field === 'Query.name');
+ * assert($result->errors[0]->message === 'Cannot return null for non-nullable field Query.name.');
+ * ```
  *
  * References: GraphQL October 2021 §6.4.4 (handling field errors);
  * KaririCode Specification 4.8.1 §8.4; ADR-005, ADR-009.

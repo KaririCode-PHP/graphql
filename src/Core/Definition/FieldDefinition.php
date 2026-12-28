@@ -31,7 +31,29 @@ use KaririCode\GraphQL\Contract\Resolver;
  *
  * Example:
  *
- *     new FieldDefinition('user', 'User', [new Argument('id', new NonNullType('ID'))], resolver: static fn (mixed $root, array $args): ?array => $users[$args['id']] ?? null);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $orders = ['42' => ['total' => 1990]];
+ * $order = new FieldDefinition(
+ *     'order',
+ *     'Int',
+ *     [new Argument('id', new NonNullType('ID'))],
+ *     resolver: static fn (mixed $root, array $args): ?int => $orders[$args['id']]['total'] ?? null,
+ * );
+ * $schema = new Schema(new ObjectType('Query', [$order]));
+ * $query = new Operation(OperationType::Query, [new Field('order', ['id' => '42'])]);
+ *
+ * assert((new Executor($schema))->execute($query)->data === ['order' => 1990]);
+ * ```
  *
  * References: GraphQL October 2021 §3.6 (objects) and §6.4.2 (value
  * resolution).

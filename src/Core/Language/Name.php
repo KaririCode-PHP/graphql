@@ -25,8 +25,12 @@ use KaririCode\GraphQL\Exception\InvalidDocumentNameException;
  *
  * Example:
  *
- *     Name::isValid('user_id'); // true
- *     Name::isValid('1st');     // false
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\Name;
+ *
+ * assert(Name::isValid('customer_id'));
+ * assert(!Name::isValid('1st'));
+ * ```
  *
  * References: GraphQL October 2021 §2.1.9 (names).
  *

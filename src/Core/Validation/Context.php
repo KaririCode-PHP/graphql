@@ -25,7 +25,17 @@ use KaririCode\GraphQL\Core\Language\Location;
  *
  * Example:
  *
- *     $context->error('Unknown directive "@cached".', $field->location);
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\Location;
+ * use KaririCode\GraphQL\Core\Validation\Context;
+ *
+ * $context = new Context();
+ * $context->error('Unknown directive "@cached".', new Location(line: 2, column: 4));
+ * $context->invalidate('id');
+ *
+ * assert($context->errors()[0]->extensions === ['code' => 'GRAPHQL_VALIDATION_FAILED']);
+ * assert($context->isInvalid('id'));
+ * ```
  *
  * References: GraphQL October 2021 §5 (validation).
  *

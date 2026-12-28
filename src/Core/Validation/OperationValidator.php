@@ -29,7 +29,24 @@ use KaririCode\GraphQL\Core\Schema\Schema;
  *
  * Example:
  *
- *     $errors = (new OperationValidator($schema, new ExecutionLimits()))->validate($operation);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Core\Validation\OperationValidator;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('total', 'Int')]));
+ * $validator = new OperationValidator($schema, new ExecutionLimits());
+ *
+ * $errors = $validator->validate(new Operation(OperationType::Query, [new Field('totl')]));
+ *
+ * assert($errors[0]->message === 'Cannot query field "totl" on type "Query".');
+ * assert($validator->validate(new Operation(OperationType::Query, [new Field('total')])) === []);
+ * ```
  *
  * References: GraphQL October 2021 §5 (validation) and §6.1 (a request
  * is validated before it runs); ADR-007.

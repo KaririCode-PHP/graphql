@@ -27,7 +27,14 @@ use KaririCode\GraphQL\Contract\NamedType;
  *
  * Example:
  *
- *     $result = new UnionType('SearchResult', ['User', 'Post']);
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\UnionType;
+ *
+ * $result = new UnionType('SearchResult', ['User', 'Post']);
+ *
+ * assert($result->memberNames() === ['User', 'Post']);
+ * assert($result->includes('Post') && !$result->includes('Comment'));
+ * ```
  *
  * References: GraphQL October 2021 §3.8 (unions).
  *

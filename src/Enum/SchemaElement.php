@@ -23,7 +23,19 @@ namespace KaririCode\GraphQL\Enum;
  *
  * Example:
  *
- *     SchemaElement::EnumValue->label(); // 'enum value'
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\EnumType;
+ * use KaririCode\GraphQL\Enum\SchemaElement;
+ * use KaririCode\GraphQL\Exception\DuplicateMemberException;
+ *
+ * try {
+ *     new EnumType('Color', ['RED', 'RED']);
+ * } catch (DuplicateMemberException $refused) {
+ *     assert($refused->element === SchemaElement::EnumValue);
+ * }
+ * assert(isset($refused));
+ * assert(SchemaElement::EnumValue->label() === 'enum value');
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system); ADR-009.
  *

@@ -27,7 +27,25 @@ use KaririCode\GraphQL\Exception\InvalidSettingException;
  *
  * Example:
  *
- *     $executor = new Executor($schema, new ExecutionLimits(maxDepth: 8, maxFields: 300));
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $order = new ObjectType('Order', [new FieldDefinition('id', 'ID')]);
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('order', $order)]));
+ * $executor = new Executor($schema, new ExecutionLimits(maxDepth: 1));
+ *
+ * $query = new Operation(OperationType::Query, [new Field('order', selectionSet: [new Field('id')])]);
+ * $result = $executor->execute($query);
+ *
+ * assert($result->errors[0]->message === 'The operation nests fields more than 1 levels deep.');
+ * ```
  *
  * References: OWASP ASVS 5.0 V4.3.1 (GraphQL depth and amount
  * limiting); ADR-007.

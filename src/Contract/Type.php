@@ -23,7 +23,17 @@ namespace KaririCode\GraphQL\Contract;
  *
  * Example:
  *
- *     $type = new NonNullType(new ListType('User')); // [User]!
+ * ```php
+ * use KaririCode\GraphQL\Contract\Type;
+ * use KaririCode\GraphQL\Core\Type\ListType;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\Notation;
+ *
+ * $type = new NonNullType(new ListType('User'));   // a string stands for a type defined later
+ *
+ * assert($type instanceof Type);
+ * assert(Notation::of($type) === '[User]!');
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.11 (wrapping
  * types).

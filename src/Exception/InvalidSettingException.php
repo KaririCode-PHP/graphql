@@ -28,7 +28,18 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new ExecutionLimits(maxDepth: 0);   // ConfigurationException GQL_2690
+ * ```php
+ * use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\InvalidSettingException;
+ *
+ * try {
+ *     new ExecutionLimits(maxDepth: 0);
+ * } catch (InvalidSettingException $refused) {
+ *     assert($refused->errorCode === GqlCode::InvalidSetting && $refused->value === 0);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-006, ADR-007; KaririCode Specification 4.8.1 §8.4;
  * ADR-004, ADR-009.

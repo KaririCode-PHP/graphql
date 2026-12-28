@@ -27,7 +27,26 @@ use KaririCode\GraphQL\Core\Definition\FieldDefinition;
  *
  * Example:
  *
- *     $node = new InterfaceType('Node', [new FieldDefinition('id', new NonNullType('ID'))]);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\InterfaceType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $id = new FieldDefinition('id', 'ID');
+ * $node = new InterfaceType('Node', [$id], resolveType: static fn () => 'User');
+ * $user = new ObjectType('User', [new FieldDefinition('id', 'ID')], interfaces: ['Node']);
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('node', $node)]), types: [$user]);
+ * $query = new Operation(OperationType::Query, [new Field('node', selectionSet: [new Field('id')])]);
+ *
+ * $result = (new Executor($schema))->execute($query, rootValue: ['node' => ['id' => 7]]);
+ *
+ * assert($result->data === ['node' => ['id' => '7']]);
+ * ```
  *
  * References: GraphQL October 2021 §3.7 (interfaces).
  *

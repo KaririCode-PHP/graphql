@@ -24,7 +24,13 @@ use KaririCode\GraphQL\Contract\Type;
  *
  * Example:
  *
- *     Notation::of(new NonNullType(new ListType('User'))); // '[User]!'
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\ListType;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\Notation;
+ *
+ * assert(Notation::of(new NonNullType(new ListType('User'))) === '[User]!');
+ * ```
  *
  * References: GraphQL October 2021 §2.11 (type references).
  *

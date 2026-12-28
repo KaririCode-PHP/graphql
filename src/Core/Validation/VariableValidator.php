@@ -34,9 +34,26 @@ use KaririCode\GraphQL\Core\Type\Notation;
  *
  * Example:
  *
- *     $variables->definitions($operation->variables);
- *     // ... walk the selections ...
- *     $variables->usages($operation->variables);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Language\VariableDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Core\Validation\Context;
+ * use KaririCode\GraphQL\Core\Validation\VariableValidator;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('total', 'Int')]));
+ * $context = new Context();
+ * $variables = new VariableValidator($schema, $context);
+ * $definitions = [new VariableDefinition('id', new NonNullType('ID'))];
+ *
+ * $variables->definitions($definitions);
+ * // the selections are walked here, which records each use in the context
+ * $variables->usages($definitions);
+ *
+ * assert($context->errors()[0]->message === 'Variable "$id" is never used.');
+ * ```
  *
  * References: GraphQL October 2021 §5.8.1–§5.8.5 (variables).
  *

@@ -29,7 +29,19 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     $loader = new DataLoader(static fn (array $keys): string => 'oops');   // ExecutionException GQL_2650 for every key
+ * ```php
+ * use KaririCode\GraphQL\Core\DataLoader\DataLoader;
+ * use KaririCode\GraphQL\Exception\InvalidBatchResultException;
+ *
+ * $customers = new DataLoader(static fn (array $ids): string => 'oops');
+ *
+ * try {
+ *     $customers->load(7)->run();
+ * } catch (InvalidBatchResultException $refused) {
+ *     assert($refused->type === 'string');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-006; KaririCode Specification 4.8.1 §8.4; ADR-004,
  * ADR-009.

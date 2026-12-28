@@ -33,8 +33,28 @@ use KaririCode\GraphQL\Core\Validation\OperationValidator;
  *
  * Example:
  *
- *     $executor = new Executor($schema, onError: static fn (\Throwable $e, array $path) => $logger->error($e->getMessage(), ['path' => $path]));
- *     $result = $executor->execute($operation, variables: ['id' => '42'], context: $loaders);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $logged = [];
+ * $schema = new Schema(new ObjectType('Query', [
+ *     new FieldDefinition('total', 'Int', resolver: static fn () => throw new RuntimeException('down')),
+ * ]));
+ * $executor = new Executor($schema, onError: static function (Throwable $e) use (&$logged): void {
+ *     $logged[] = $e->getMessage();
+ * });
+ *
+ * $result = $executor->execute(new Operation(OperationType::Query, [new Field('total')]));
+ *
+ * assert($result->errors[0]->message === 'Internal server error.');   // the client sees no detail
+ * assert($logged === ['down']);
+ * ```
  *
  * References: GraphQL October 2021 §6.1 (executing requests); ADR-005;
  * ADR-007.

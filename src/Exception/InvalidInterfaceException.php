@@ -28,7 +28,22 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new ObjectType(name: 'User', fields: $fields, interfaces: ['Post']);   // InvalidInterfaceException GQL_2610
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\InvalidInterfaceException;
+ *
+ * $post = new ObjectType('Post', [new FieldDefinition('id', 'ID')]);
+ * $user = new ObjectType('User', [new FieldDefinition('id', 'ID')], interfaces: [$post]);
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [new FieldDefinition('me', $user)]));
+ * } catch (InvalidInterfaceException $refused) {
+ *     assert($refused->typeName === 'User' && $refused->interface === 'Post');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10 (type
  * validation); KaririCode Specification 4.8.1 §8.4; ADR-004, ADR-009.

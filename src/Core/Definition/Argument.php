@@ -26,7 +26,16 @@ use KaririCode\GraphQL\Core\Type\NonNullType;
  *
  * Example:
  *
- *     new Argument('first', 'Int', defaultValue: 10, description: 'Items per page.');
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ *
+ * $first = new Argument('first', 'Int', defaultValue: 10, description: 'Items per page.');
+ * $id = new Argument('id', new NonNullType('ID'));
+ *
+ * assert($first->hasDefault() && !$first->isRequired());
+ * assert($id->isRequired());
+ * ```
  *
  * References: GraphQL October 2021 §3.6.1 (field arguments) and §3.10
  * (input objects).

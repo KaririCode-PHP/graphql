@@ -29,7 +29,19 @@ use KaririCode\GraphQL\Core\Language\Selection;
  *
  * Example:
  *
- *     $errors = (new LimitChecker(new ExecutionLimits(maxDepth: 5)))->check($operation);
+ * ```php
+ * use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Validation\LimitChecker;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $query = new Operation(OperationType::Query, [new Field('id'), new Field('total')]);
+ *
+ * $errors = (new LimitChecker(new ExecutionLimits(maxFields: 1)))->check($query);
+ *
+ * assert($errors[0]->message === 'The operation selects more than 1 fields.');
+ * ```
  *
  * References: OWASP ASVS 5.0 V4.3.1; ADR-007.
  *

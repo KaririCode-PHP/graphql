@@ -22,7 +22,11 @@ namespace KaririCode\GraphQL\Core\Validation;
  *
  * Example:
  *
- *     Duplicates::of(['id', 'name', 'id', 'id']); // ['id']
+ * ```php
+ * use KaririCode\GraphQL\Core\Validation\Duplicates;
+ *
+ * assert(Duplicates::of(['id', 'name', 'id', 'id']) === ['id']);
+ * ```
  *
  * References: GraphQL October 2021 §3.6 (unique names), §5.7.3 (directives
  * are unique per location) and §5.8.1 (variable uniqueness).

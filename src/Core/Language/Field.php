@@ -29,7 +29,19 @@ use KaririCode\GraphQL\Exception\EmptySelectionSetException;
  *
  * Example:
  *
- *     new Field('user', arguments: ['id' => new Variable('id')], selectionSet: [new Field('name')], alias: 'author');
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Variable;
+ *
+ * $field = new Field(
+ *     'customer',
+ *     arguments: ['id' => new Variable('id')],
+ *     selectionSet: [new Field('name')],
+ *     alias: 'buyer',
+ * );
+ *
+ * assert($field->responseKey() === 'buyer');
+ * ```
  *
  * References: GraphQL October 2021 §2.5 (fields), §2.6 (arguments), §2.7
  * (aliases) and §2.9 (input values).

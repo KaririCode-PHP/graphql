@@ -40,7 +40,18 @@ use Throwable;
  *
  * Example:
  *
- *     Scalars::int()->parseValue(1.5);   // InvalidInputValueException GQL_2640: Int cannot represent non-integer value: 1.5
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\Scalars;
+ * use KaririCode\GraphQL\Exception\InvalidInputValueException;
+ *
+ * try {
+ *     Scalars::int()->parseValue(1.5);
+ * } catch (InvalidInputValueException $refused) {
+ *     assert($refused->clientMessage() === 'Int cannot represent non-integer value: 1.5');
+ *     assert($refused->value === 1.5);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3.5 (scalars), §3.10 (input
  * coercion), §6.1.2 (coercing variable values) and §6.4.1 (coercing field

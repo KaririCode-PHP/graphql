@@ -26,7 +26,15 @@ use KaririCode\GraphQL\Exception\DuplicateMemberException;
  *
  * Example:
  *
- *     $index = Members::index([new FieldDefinition('id', 'ID')], 'User'); // ['id' => FieldDefinition]
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Type\Members;
+ *
+ * $fields = [new FieldDefinition('id', 'ID'), new FieldDefinition('total', 'Int')];
+ * $index = Members::index($fields, 'Order');
+ *
+ * assert(array_keys($index) === ['id', 'total']);
+ * ```
  *
  * References: GraphQL October 2021 §3.6 (field names are unique).
  *

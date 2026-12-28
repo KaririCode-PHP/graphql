@@ -31,7 +31,19 @@ use KaririCode\GraphQL\Enum\SchemaElement;
  *
  * Example:
  *
- *     new ObjectType(name: 'User-Profile', fields: $fields);   // InvalidTypeSystemNameException GQL_2601
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\InvalidTypeSystemNameException;
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [new FieldDefinition('order-total', 'Int')]));
+ * } catch (InvalidTypeSystemNameException $refused) {
+ *     assert($refused->name === 'order-total');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10 (type
  * validation); GraphQL §2.1.9 (names); KaririCode Specification 4.8.1

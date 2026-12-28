@@ -27,7 +27,13 @@ use KaririCode\GraphQL\Core\Language\Variable;
  *
  * Example:
  *
- *     ValuePrinter::print(['ids' => [1, 2], 'name' => "a\nb"]); // {ids: [1, 2], name: "a\nb"}
+ * ```php
+ * use KaririCode\GraphQL\Core\Error\ValuePrinter;
+ *
+ * $printed = ValuePrinter::print(['ids' => [1, 2], 'name' => "a\nb"]);
+ *
+ * assert($printed === '{ids: [1, 2], name: "a\nb"}');
+ * ```
  *
  * References: GraphQL October 2021 §2.9 (input values); ADR-005.
  *

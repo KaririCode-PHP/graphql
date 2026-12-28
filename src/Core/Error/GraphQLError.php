@@ -29,7 +29,17 @@ use KaririCode\GraphQL\Core\Language\Location;
  *
  * Example:
  *
- *     $error->toResponse(); // ['message' => 'Post not found.', 'path' => ['post'], 'extensions' => ['code' => 'NOT_FOUND']]
+ * ```php
+ * use KaririCode\GraphQL\Core\Error\GraphQLError;
+ *
+ * $error = new GraphQLError('Order not found.', path: ['order'], extensions: ['code' => 'NOT_FOUND']);
+ *
+ * assert($error->toResponse() === [
+ *     'message' => 'Order not found.',
+ *     'path' => ['order'],
+ *     'extensions' => ['code' => 'NOT_FOUND'],
+ * ]);
+ * ```
  *
  * References: GraphQL October 2021 §7.1.2 (errors).
  *

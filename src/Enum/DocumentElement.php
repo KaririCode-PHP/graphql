@@ -23,7 +23,19 @@ namespace KaririCode\GraphQL\Enum;
  *
  * Example:
  *
- *     DocumentElement::TypeCondition->label(); // 'type condition'
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Enum\DocumentElement;
+ * use KaririCode\GraphQL\Exception\InvalidDocumentNameException;
+ *
+ * try {
+ *     new Field('user', alias: '1st');
+ * } catch (InvalidDocumentNameException $refused) {
+ *     assert($refused->element === DocumentElement::Alias);
+ * }
+ * assert(isset($refused));
+ * assert(DocumentElement::TypeCondition->label() === 'type condition');
+ * ```
  *
  * References: GraphQL October 2021 §2 (language); ADR-009.
  *

@@ -25,7 +25,14 @@ use KaririCode\GraphQL\Core\Type\ScalarType;
  *
  * Example:
  *
- *     ScalarTypeName::tryFromName('ID')?->type()->serialize(42); // '42'
+ * ```php
+ * use KaririCode\GraphQL\Enum\ScalarTypeName;
+ *
+ * $id = ScalarTypeName::tryFromName('ID');
+ *
+ * assert($id === ScalarTypeName::ID);
+ * assert($id->type()->serialize(42) === '42');
+ * ```
  *
  * References: GraphQL October 2021 §3.5 (scalars).
  *

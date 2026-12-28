@@ -36,11 +36,20 @@ namespace KaririCode\GraphQL\Exception;
  *
  * Example:
  *
- *     try {
- *         $schema = new Schema(query: $query);
- *     } catch (SchemaException $e) {
- *         $log->critical($e->getMessage(), ['code' => $e->errorCode->value]);
- *     }
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\SchemaException;
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [new FieldDefinition('__total', 'Int')]));
+ * } catch (SchemaException $refused) {
+ *     assert($refused->errorCode === GqlCode::ReservedTypeSystemName);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-004, ADR-009.
  *
