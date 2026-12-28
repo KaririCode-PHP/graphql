@@ -49,7 +49,7 @@ final class Context
     /** @var list<VariableUsage> */
     private array $usages = [];
 
-    /** @var list<string> */
+    /** @var array<array-key, true> by variable name */
     private array $invalidVariables = [];
 
     public function error(string $message, ?Location $location = null): void
@@ -64,12 +64,12 @@ final class Context
 
     public function invalidate(string $variable): void
     {
-        $this->invalidVariables[] = $variable;
+        $this->invalidVariables[$variable] = true;
     }
 
     public function isInvalid(string $variable): bool
     {
-        return in_array(needle: $variable, haystack: $this->invalidVariables, strict: true);
+        return array_key_exists($variable, $this->invalidVariables);
     }
 
     /** @return list<GraphQLError> */

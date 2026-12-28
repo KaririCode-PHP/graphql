@@ -14,6 +14,7 @@ follows [Semantic Versioning](https://semver.org/).
   fragments together exceed `maxFields` raises that limit.
 - Field merging is checked once per selection set of a field, and a conflict inside an inline fragment
   is reported once.
+- The checks of variable usages no longer slow down with the number of variables of an unknown type.
 
 ### Changed
 
