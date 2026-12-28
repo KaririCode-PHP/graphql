@@ -23,6 +23,13 @@ follows [Semantic Versioning](https://semver.org/).
   changes neither the current runtime lock, the workload, modes nor
   the 1% tolerance.
 
+## [6.0.2] — 2026-12-20
+
+### Documentation
+
+- Route private vulnerability reports to security@kariricode.org and clarify the
+  support boundaries in `SECURITY.md`. No runtime changes.
+
 ## [6.0.1] — 2026-12-18
 
 ### Changed
