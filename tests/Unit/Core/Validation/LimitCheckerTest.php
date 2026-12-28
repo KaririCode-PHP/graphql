@@ -314,9 +314,12 @@ final class LimitCheckerTest extends TestCase
     #[Group('fail-closed')]
     public function theFirstLongNameIsReportedOnce(): void
     {
-        $operation = new Operation(OperationType::Query, [new Field('ab', alias: 'abc'), new Field('abcd'), new Field('abcde', ['abcdef' => 1])]);
+        $check = static fn(Selection ...$selections): array => self::check(new Operation(OperationType::Query, array_values($selections)), maxNameLength: 3);
+        $refused = ['The name "abcd" is longer than 3 characters.'];
 
-        self::assertSame(['The name "abcd" is longer than 3 characters.'], self::check($operation, maxNameLength: 3));
+        self::assertSame($refused, $check(new Field('abc', alias: 'ab'), new Field('abcd'), new Field('abcde', ['abcdef' => 1])));
+        self::assertSame($refused, $check(new Field('abc', alias: 'abcd'), new Field('abcde')));
+        self::assertSame($refused, $check(new Field('a', ['x' => [new Variable('abcd'), new Variable('abcde')]])));
     }
 
     private static function fragments(int $count, Selection $selection): Selection
