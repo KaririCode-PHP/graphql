@@ -425,7 +425,7 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'GQL 2600–2699'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.11.0', 'error-code-range' => 'GQL 2600–2699'],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
@@ -434,7 +434,7 @@ final class ArfaConformanceTest extends TestCase
         // kariricode/router only for the normalizer (ADR-002); ext-mbstring
         // cuts the strings that error messages quote.
         self::assertSame(
-            ['php' => '^8.4', 'ext-mbstring' => '*', 'kariricode/exception' => '^2.1', 'kariricode/router' => '^6.0', 'psr/http-message' => '^2.0'],
+            ['php' => '^8.4', 'ext-mbstring' => '*', 'kariricode/exception' => '^3.0', 'kariricode/router' => '^6.0', 'psr/http-message' => '^2.0'],
             self::at($composer, 'require'),
         );
         self::assertNull(self::at($composer, 'require-dev'), 'the toolchain comes from devkit.php (ADR-003)');

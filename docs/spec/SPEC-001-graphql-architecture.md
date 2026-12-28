@@ -1,7 +1,7 @@
 # SPEC-001: KaririCode\GraphQL 6.0
 
 - **Version:** 6.0.0
-- **Standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; GraphQL October 2021
+- **Standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; GraphQL October 2021
 - **Error code block:** GQL 2600–2699 (ADR-004, ADR-009)
 
 ## 1. Purpose

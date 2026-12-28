@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.1.0] — 2026-12-28
+
 ### Security
 
 - The limits cover every part of an operation that is walked recursively (ASVS V4.3.1): an inline
@@ -35,15 +37,22 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends. The
+  exceptions of this package keep their classes, families, codes and messages. Only code that builds
+  one of the seven concrete exceptions of `kariricode/exception` itself has to change: see its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
 - The tests that expect a refusal form the suite `fail-closed`, which `composer security` runs.
 
-- The project uses KaririCode DevKit 1.14.0, whose own cognitive complexity
+- The project uses KaririCode DevKit 1.15.0, whose own cognitive complexity
   checks (Specification 4.10.1, E-099) replace the abandoned external rule.
   CI PHAR pins and the tool lock are updated; the analysis
   scope and complexity limits are unchanged.
 
 - The baseline of the instruction counts was measured again with PHP 8.4.28 and Valgrind 3.24.0; the
   workloads and the 1% tolerance are unchanged.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
 
 ### Documentation
 
