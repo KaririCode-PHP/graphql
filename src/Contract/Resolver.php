@@ -16,8 +16,11 @@ use KaririCode\GraphQL\Core\Execution\ResolveInfo;
  * to give a field its resolver. The result may be a value, a Deferred, or
  * a Throwable (treated as thrown).
  *
- * Preconditions: `$arguments` are the coerced arguments of the field,
- * keyed by name, with defaults applied.
+ * Preconditions: an implementation keeps the parameter names `$source`,
+ * `$arguments`, `$context` and `$info`: the executor passes them by name, so
+ * a renamed one fails the field. `$arguments` are the coerced arguments of
+ * the field, keyed by name, with defaults applied. A closure receives the
+ * four by position and names them as it likes.
  *
  * Thread-safety: an implementation is called for many fields and values
  * within one request; keep it stateless or scoped to the request.

@@ -46,7 +46,7 @@ src/
 | LeafType | `serialize()`, `parseValue()` | ScalarType, EnumType |
 | CompositeType | — | ObjectType, InterfaceType, UnionType |
 | AbstractType | `$resolveType` | InterfaceType, UnionType |
-| Resolver | `resolve($source, $arguments, $context, $info)` | application classes |
+| Resolver | `resolve($source, $arguments, $context, $info)`, called with named arguments | application classes |
 | ClientSafe | `clientMessage()`, `extensions()` | CoercionException, application exceptions |
 
 ## 4. Schema
