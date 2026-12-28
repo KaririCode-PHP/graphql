@@ -20,7 +20,8 @@ use KaririCode\GraphQL\Core\Validation\OperationValidator;
  * the variables, executes and returns an ExecutionResult; it does not
  * throw. A request that fails validation or variable coercion has errors
  * and no data; an executed one has data, with null and an error where a
- * field failed. Resolver exceptions reach the client only if ClientSafe;
+ * field failed. A resolver exception reaches the client if it is ClientSafe
+ * or of a contract family the caller can act on (ADR-008); any other is masked;
  * every field error, whatever its kind, reaches `onError` with its path,
  * for logging.
  *

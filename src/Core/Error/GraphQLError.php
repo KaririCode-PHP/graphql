@@ -21,7 +21,8 @@ use KaririCode\GraphQL\Core\Language\Location;
  * such as NOT_FOUND (ADR-008).
  *
  * Preconditions: the message holds nothing internal; the executor masks
- * every exception that is not ClientSafe (ADR-005).
+ * the exceptions of the server, not those a client can act on (ADR-005,
+ * ADR-008).
  *
  * Thread-safety: immutable value.
  *

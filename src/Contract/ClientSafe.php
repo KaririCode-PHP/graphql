@@ -13,9 +13,10 @@ use Throwable;
 /**
  * Marks an exception a resolver may throw to report a failure to the
  * client: the response error carries clientMessage() and extensions().
- * Every other exception becomes "Internal server error.", so a message
- * with internal detail (SQL, paths, class names) never leaves the
- * server; the executor's onError callback still receives it.
+ * An exception of a kariricode/contract family the caller can act on keeps
+ * its category, and a Validation, Protocol or NotFound one its message too
+ * (ADR-008). Any other becomes "Internal server error."; the executor's
+ * onError callback receives every one.
  *
  * Preconditions: clientMessage() and extensions() hold nothing secret.
  *

@@ -13,8 +13,8 @@ GraphQL execution over a typed operation model, with request limits, DataLoader 
 A GraphQL endpoint lets each client choose its fields, and that freedom has a
 price: a nested query can exhaust the server, a list can start one database
 query per row, and a careless exception can show internals to a stranger. This
-library executes queries and mutations against a schema written in PHP and
-handles those three problems. Use it for one API that serves web and mobile
+library executes queries and mutations against a schema written in PHP, with
+limits on depth and size, batching, and masked errors. Use it for one API that serves web and mobile
 clients, a back office that joins several data sources in one request, or a set
 of stored operations that your application runs by name.
 
@@ -118,7 +118,9 @@ for resource-style APIs, see
   [Deferred values and DataLoader](#deferred-values-and-dataloader)
 - **Masked errors.** An unexpected exception reaches the client as "Internal
   server error."; one that you mark as client-safe keeps its message, and one of
-  a kariricode/contract family that the caller can act on keeps its category.
+  a kariricode/contract family that the caller can act on keeps its category. Of
+  those, a validation, protocol or not-found exception also shows its own
+  message, so write it for the client.
   `onError` receives every field error. [Errors in responses](#errors-in-responses)
 
 **Connecting it**
@@ -367,7 +369,7 @@ Executor::execute(operation, variables, root, context)
   ├── OperationValidator     limits, then the rules of §5     → errors, no data
   ├── ValueCoercer           variables                         → errors, no data
   └── Run                    collect, resolve, complete, Deferred queue
-        └── ExecutionResult  data + field errors (masked unless ClientSafe)
+        └── ExecutionResult  data + field errors (masked unless ClientSafe or a client fault)
 ```
 
 ADRs in [docs/adr](docs/adr), the specification in
@@ -517,7 +519,8 @@ composer perf-cachegrind  # instruction counts of the lanes graphql-query and gr
 ## Security
 
 Depth and size limits before any resolver; no introspection; resolver
-messages masked unless `ClientSafe`; output errors name the type of a
+messages masked unless `ClientSafe` or of a family that the caller can act on
+([ADR-008](docs/adr/ADR-008-failure-codes-for-client-faults.md)); output errors name the type of a
 value, never the value; inputs echoed in errors are cut short; mutations
 refused over GET by the normalizer; DataLoader caches scoped to the
 instance. See [SECURITY.md](SECURITY.md) for the threat model.
