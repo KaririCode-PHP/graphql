@@ -38,6 +38,7 @@ use KaririCode\GraphQL\Exception\SchemaException;
 use KaririCode\GraphQL\Exception\UnknownTypeException;
 use KaririCode\GraphQL\Exception\UnsupportedRequestException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -114,6 +115,8 @@ final class NamedConstructorsTest extends TestCase
         yield 'InvalidSettingException::maxBatchSizeBelowOne' => [static fn(): GraphQLException => InvalidSettingException::maxBatchSizeBelowOne(0), GqlCode::InvalidSetting, Configuration::class, '[GQL_2690] Invalid DataLoader setting: maxBatchSize must be at least 1.', ['value' => 0]];
         yield 'InvalidSettingException::maxDepthBelowOne' => [static fn(): GraphQLException => InvalidSettingException::maxDepthBelowOne(-1), GqlCode::InvalidSetting, Configuration::class, '[GQL_2690] Invalid ExecutionLimits setting: maxDepth must be at least 1.', ['value' => -1]];
         yield 'InvalidSettingException::maxFieldsBelowOne' => [static fn(): GraphQLException => InvalidSettingException::maxFieldsBelowOne(0), GqlCode::InvalidSetting, Configuration::class, '[GQL_2690] Invalid ExecutionLimits setting: maxFields must be at least 1.', ['value' => 0]];
+        yield 'InvalidSettingException::maxValuesBelowOne' => [static fn(): GraphQLException => InvalidSettingException::maxValuesBelowOne(0), GqlCode::InvalidSetting, Configuration::class, '[GQL_2690] Invalid ExecutionLimits setting: maxValues must be at least 1.', ['value' => 0]];
+        yield 'InvalidSettingException::maxNameLengthBelowOne' => [static fn(): GraphQLException => InvalidSettingException::maxNameLengthBelowOne(0), GqlCode::InvalidSetting, Configuration::class, '[GQL_2690] Invalid ExecutionLimits setting: maxNameLength must be at least 1.', ['value' => 0]];
     }
 
     /**
@@ -188,6 +191,7 @@ final class NamedConstructorsTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRefusedValueStaysOutOfEveryMessage(): void
     {
         $typed = 'what-the-client-typed';

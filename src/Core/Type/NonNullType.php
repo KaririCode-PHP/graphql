@@ -28,7 +28,24 @@ use KaririCode\GraphQL\Exception\NestedNonNullException;
  *
  * Example:
  *
- *     new NonNullType('ID'); // ID!
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('id', new NonNullType('ID'))]));
+ * $query = new Operation(OperationType::Query, [new Field('id')]);
+ *
+ * $result = (new Executor($schema))->execute($query, rootValue: ['id' => null]);
+ *
+ * assert($result->data === null);   // the null climbs to the nearest nullable parent
+ * assert($result->hasErrors());
+ * ```
  *
  * References: GraphQL October 2021 §3.11 (non-null) and §6.4.4 (handling
  * field errors).

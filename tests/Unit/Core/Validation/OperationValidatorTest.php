@@ -26,6 +26,7 @@ use KaririCode\GraphQL\Core\Type\NonNullType;
 use KaririCode\GraphQL\Core\Type\ObjectType;
 use KaririCode\GraphQL\Core\Validation\OperationValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -74,6 +75,7 @@ final class OperationValidatorTest extends TestCase
         yield 'directive if of another type' => [[new Field('posts', selectionSet: [new Field('id')], directives: [new Directive('skip', ['if' => 'yes'])])], ['Expected value of type "Boolean", found "yes"; Boolean cannot represent a non boolean value: "yes"']];
         yield 'directive on a fragment' => [[new Field('search', selectionSet: [new InlineFragment([new Field('__typename')], directives: [new Directive('defer')])])], ['Unknown directive "@defer".']];
         yield 'different fields under one key' => [[new Field('posts', selectionSet: [new Field('id'), new Field('title', alias: 'id')])], ['Fields "id" conflict because "id" and "title" are different fields. Use different aliases on the fields to fetch both if this was intentional.']];
+        yield 'different fields under one alias' => [[new Field('posts', selectionSet: [new Field('id', alias: 'x'), new Field('title', alias: 'x')])], ['Fields "x" conflict because "id" and "title" are different fields.']];
         yield 'different arguments under one key' => [[new Field('user', ['id' => 1], [new Field('id')]), new Field('user', ['id' => 2], [new Field('id')])], ['Fields "user" conflict because they have differing arguments. Use different aliases on the fields to fetch both if this was intentional.']];
         yield 'different arguments through a fragment' => [[new Field('user', ['id' => 1], [new Field('id')]), new InlineFragment([new Field('user', ['id' => 2], [new Field('id')])])], ['Fields "user" conflict because they have differing arguments.']];
     }
@@ -83,6 +85,7 @@ final class OperationValidatorTest extends TestCase
      * @param list<string> $messages
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('selectionErrors')]
     public function selectionErrorsAreReported(array $selections, array $messages): void
     {
@@ -119,6 +122,7 @@ final class OperationValidatorTest extends TestCase
      * @param list<string> $messages
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('moreSelectionErrors')]
     public function everyErrorOfASelectionIsReported(array $selections, array $messages): void
     {
@@ -133,6 +137,7 @@ final class OperationValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function variablesInDirectivesAndListItemsNeedNonNullTypes(): void
     {
         $schema = new Schema(new ObjectType('Query', [new FieldDefinition('tagged', 'Int', [new Argument('tags', new ListType(new NonNullType('String')))])]));
@@ -173,6 +178,7 @@ final class OperationValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function bothLimitsAreReportedByTheValidator(): void
     {
         $operation = self::query([new Field('user', ['id' => 1], [new Field('friends', selectionSet: [new Field('name')])]), new Field('posts', selectionSet: [new Field('id')]), new Field('search', selectionSet: [new Field('__typename')])]);
@@ -196,6 +202,7 @@ final class OperationValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function argumentsThatDifferOnlyByVariableOrEnumNameConflict(): void
     {
         $byVariable = self::query([new Field('user', ['id' => new Variable('a')], [new Field('id')]), new Field('user', ['id' => new Variable('b')], [new Field('id')])], [new VariableDefinition('a', new NonNullType('ID')), new VariableDefinition('b', new NonNullType('ID'))]);
@@ -224,6 +231,7 @@ final class OperationValidatorTest extends TestCase
 
     /** @param list<string> $messages */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('literalErrors')]
     public function literalArgumentValuesAreCheckedAgainstTheirTypes(mixed $filter, array $messages): void
     {
@@ -234,6 +242,7 @@ final class OperationValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function requiredInputFieldsMustBeProvided(): void
     {
         $mutation = new Operation(OperationType::Mutation, [new Field('createPost', ['input' => ['title' => 'Hi']], [new Field('id')])]);
@@ -278,6 +287,7 @@ final class OperationValidatorTest extends TestCase
      * @param list<string> $messages
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('variableErrors')]
     public function variableErrorsAreReported(array $selections, array $variables, array $messages): void
     {
@@ -299,6 +309,7 @@ final class OperationValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aVariableUsedTwiceIsCheckedAtEachUse(): void
     {
         $operation = self::query([
@@ -322,6 +333,7 @@ final class OperationValidatorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function operationsTheSchemaDoesNotSupportAreRejected(): void
     {
         $subscription = new Operation(OperationType::Subscription, [new Field('posts', selectionSet: [new Field('id')])]);
@@ -332,13 +344,106 @@ final class OperationValidatorTest extends TestCase
         self::assertSame(['The schema defines no mutation type.'], self::messages($mutation, $schema));
     }
 
+    /** The number of reports counts the visits of the merge check: once per field selection set, not once per fragment. */
     #[Test]
+    #[Group('fail-closed')]
+    public function aConflictInsideNestedFragmentsIsReportedOnce(): void
+    {
+        $selections = [new Field('id'), new Field('title', alias: 'id')];
+
+        for ($level = 0; $level < 20; ++$level) {
+            $selections = [new InlineFragment($selections)];
+        }
+
+        $errors = self::messages(self::query([new Field('posts', selectionSet: $selections)]));
+
+        self::assertCount(1, $errors);
+        self::assertStringStartsWith('Fields "id" conflict because "id" and "title" are different fields.', $errors[0]);
+    }
+
+    /** @return iterable<string, array{list<Selection>, int}> */
+    public static function mergesInsideFragments(): iterable
+    {
+        $name = new Field('name', alias: 'x');
+        $id = new Field('id', alias: 'x');
+        $user = static fn(Selection ...$selections): InlineFragment => new InlineFragment(array_values($selections), 'User');
+        $post = static fn(Selection ...$selections): InlineFragment => new InlineFragment(array_values($selections), 'Post');
+
+        yield 'a conflict inside a fragment, after another object type used the key' => [[$user($name), $post(new Field('title', alias: 'x'), $id)], 1];
+        yield 'a conflict between an inner fragment and the fields around it' => [[$user($name), $post($id, new InlineFragment([new Field('title', alias: 'x')]))], 1];
+        yield 'the same conflict in two sibling fragments' => [[$post(new Field('title', alias: 'x'), $id), $user($name, $id)], 2];
+        yield 'three fields of one key, two of them different' => [[$user($name, $name, $id, $id)], 2];
+        yield 'object types that never apply to the same value' => [[$user($name, new InlineFragment([$name])), $post(new Field('title', alias: 'x'))], 0];
+    }
+
+    /** @param list<Selection> $selections */
+    #[Test]
+    #[DataProvider('mergesInsideFragments')]
+    public function fieldsMergeWithinEachFragment(array $selections, int $conflicts): void
+    {
+        $errors = self::messages(self::query([new Field('search', selectionSet: $selections)]));
+
+        self::assertCount($conflicts, $errors);
+
+        foreach ($errors as $error) {
+            self::assertStringStartsWith('Fields "x" conflict because', $error);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function limitsAreCheckedFirstAndAlone(): void
     {
         $deep = self::query([new Field('user', ['id' => 1], [new Field('friends', selectionSet: [new Field('friends', selectionSet: [new Field('nope')])])])]);
         $validator = new OperationValidator((new Blog())->schema, new ExecutionLimits(maxDepth: 2));
 
         self::assertSame(['The operation nests fields more than 2 levels deep.'], array_map(static fn(GraphQLError $error): string => $error->message, $validator->validate($deep)));
+    }
+
+    /** @return iterable<string, array{\Closure(string): Operation}> */
+    public static function placesOfALongName(): iterable
+    {
+        $everywhere = static fn(Selection $shared): Operation => self::query(array_map(static fn(int $index): Field => new Field('user', ['id' => 1], [new InlineFragment([$shared])], alias: 'a' . $index), range(1, 200)));
+
+        yield 'field' => [static fn(string $name): Operation => $everywhere(new Field($name))];
+        yield 'argument' => [static fn(string $name): Operation => $everywhere(new Field('name', [$name => 1]))];
+        yield 'variable' => [static fn(string $name): Operation => $everywhere(new Field('name', directives: [new Directive('skip', ['if' => new Variable($name)])]))];
+        yield 'enum value' => [static fn(string $name): Operation => $everywhere(new Field('name', directives: [new Directive('skip', ['if' => new EnumLiteral($name)])]))];
+        yield 'directive' => [static fn(string $name): Operation => $everywhere(new Field('name', directives: [new Directive($name)]))];
+        yield 'type condition' => [static fn(string $name): Operation => $everywhere(new InlineFragment([new Field('name')], $name))];
+        yield 'alias' => [static fn(string $name): Operation => $everywhere(new InlineFragment([new Field('name', alias: $name), new Field('id', alias: $name)]))];
+        yield 'input field' => [static fn(string $name): Operation => self::query(array_map(static fn(int $index): Field => new Field('users', ['filter' => [$name => 1]], [new Field('id')], alias: 'a' . $index), range(1, 200)))];
+    }
+
+    /** @param \Closure(string): Operation $operation */
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('placesOfALongName')]
+    public function aLongNameSharedByManyFieldsDoesNotGrowTheErrors(\Closure $operation): void
+    {
+        $validator = new OperationValidator((new Blog())->schema, new ExecutionLimits(maxNameLength: 40_000));
+        $errors = array_map(static fn(GraphQLError $error): string => $error->message, $validator->validate($operation(str_repeat('n', 40_000))));
+
+        self::assertStringContainsString(str_repeat('n', 64) . '…', $errors[0]);
+        self::assertStringNotContainsString(str_repeat('n', 65), implode('', $errors));
+        self::assertLessThan(40_000, strlen(implode('', $errors)));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function onlyTheFirstHundredErrorsAreListed(): void
+    {
+        $fields = static fn(int $count): Operation => self::query(array_map(static fn(int $index): Field => new Field('nope' . $index), range(1, $count)));
+
+        self::assertCount(100, self::validate($fields(100)));
+
+        foreach ([101, 400] as $count) {
+            $errors = self::validate($fields($count));
+
+            self::assertCount(101, $errors);
+            self::assertSame('Cannot query field "nope100" on type "Query".', $errors[99]->message);
+            self::assertEquals(GraphQLError::validation('There are more errors; only the first 100 are listed.'), $errors[100]);
+        }
     }
 
     /**

@@ -28,7 +28,22 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new Schema(query: $query, types: [$userA, $userB]);   // DuplicateTypeException GQL_2603
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\DuplicateTypeException;
+ *
+ * $first = new ObjectType('User', [new FieldDefinition('id', 'ID')]);
+ * $second = new ObjectType('User', [new FieldDefinition('name', 'String')]);
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [new FieldDefinition('me', $first)]), types: [$second]);
+ * } catch (DuplicateTypeException $refused) {
+ *     assert($refused->typeName === 'User');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10 (type
  * validation); KaririCode Specification 4.8.1 §8.4; ADR-004, ADR-009.

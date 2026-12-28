@@ -21,7 +21,17 @@ namespace KaririCode\GraphQL\Core\Language;
  *
  * Example:
  *
- *     $selections = [new Field('id'), new InlineFragment([new Field('title')], typeCondition: 'Post')];
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\InlineFragment;
+ * use KaririCode\GraphQL\Core\Language\Selection;
+ *
+ * $selections = [new Field('id'), new InlineFragment([new Field('title')], typeCondition: 'Post')];
+ *
+ * $plain = static fn (Selection $selection): bool => $selection->directives === [];
+ *
+ * assert(array_all($selections, $plain));
+ * ```
  *
  * References: GraphQL October 2021 §2.4 (selection sets) and §2.8
  * (fragments).

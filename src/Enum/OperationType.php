@@ -22,7 +22,14 @@ namespace KaririCode\GraphQL\Enum;
  *
  * Example:
  *
- *     OperationType::fromKeyword('mutation')?->routerMethod(); // 'GRAPHQL_MUTATION'
+ * ```php
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $type = OperationType::fromKeyword('mutation');
+ *
+ * assert($type === OperationType::Mutation && $type->isSerial());
+ * assert($type->routerMethod() === 'GRAPHQL_MUTATION');
+ * ```
  *
  * References: GraphQL October 2021 §2.3 (operations) and §6.2
  * (executing operations); ADR-002.

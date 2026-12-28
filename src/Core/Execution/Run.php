@@ -13,8 +13,11 @@ use KaririCode\GraphQL\Contract\LeafType;
 use KaririCode\GraphQL\Contract\Resolver;
 use KaririCode\GraphQL\Contract\Type;
 use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+use KaririCode\GraphQL\Core\Error\ErrorList;
+use KaririCode\GraphQL\Core\Error\ErrorText;
 use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Core\Language\Field;
+use KaririCode\GraphQL\Core\Language\Location;
 use KaririCode\GraphQL\Core\Schema\Schema;
 use KaririCode\GraphQL\Core\Type\ListType;
 use KaririCode\GraphQL\Core\Type\NonNullType;
@@ -31,11 +34,13 @@ use Throwable;
 /**
  * Executes a validated operation once. Root fields run in document order
  * (serially for a mutation: each waits for the previous one, Deferred
- * values included); each field's arguments are coerced, its resolver
- * called and its value completed against its type: non-null checked,
+ * values included); each field's arguments are coerced, once for all the
+ * items of a list (ADR-011), its resolver called and its value completed
+ * against its type: non-null checked,
  * lists completed item by item, leaves serialized, objects and abstract
  * types executed as sub-selections. A field that fails becomes null with
- * one error at its path; a non-null field passes the null to its parent.
+ * one error at its path, among the first hundred of the response
+ * (ADR-012); a non-null field passes the null to its parent.
  * Deferred values wait in the execution's queue, which runs after the
  * synchronous pass.
  *
@@ -55,18 +60,17 @@ use Throwable;
  *
  * References: GraphQL October 2021 §6.2–§6.4 (executing operations,
  * selection sets and fields) and §6.4.4 (handling field errors);
- * ADR-005; ADR-006.
+ * ADR-005; ADR-006; ADR-011; ADR-012.
  */
 final class Run
 {
-    /** @var list<GraphQLError> */
-    private array $errors = [];
+    private readonly ErrorList $errors;
 
     private readonly Queue $queue;
 
     private readonly FieldCollector $collector;
 
-    private readonly ValueCoercer $coercer;
+    private readonly FieldArguments $arguments;
 
     private readonly Schema $schema;
 
@@ -74,9 +78,10 @@ final class Run
         private readonly Scope $scope,
     ) {
         $this->schema = $scope->schema;
+        $this->errors = new ErrorList();
         $this->queue = new Queue();
         $this->collector = new FieldCollector($scope->schema, $scope->variables);
-        $this->coercer = new ValueCoercer($scope->schema);
+        $this->arguments = new FieldArguments($scope);
     }
 
     public function execute(ObjectType $root): ExecutionResult
@@ -96,7 +101,7 @@ final class Run
         /** @var array<string, mixed>|null $response PHPStan and Psalm type is_array() as array<mixed, mixed>; the keys of a completed selection set are its response keys, strings (E-077). */
         $response = is_array($data) ? $data : null;
 
-        return ExecutionResult::executed($response, $this->errors);
+        return ExecutionResult::executed($response, $this->errors->all());
     }
 
     /**
@@ -194,7 +199,7 @@ final class Run
 
     private function resolve(FieldDefinition $definition, mixed $source, Field $node, ResolveInfo $info): mixed
     {
-        $arguments = $this->coercer->arguments(definitions: $definition->arguments, nodes: $node->arguments, variables: $this->scope->variables);
+        $arguments = $this->arguments->of($definition, $node);
         $resolver = $definition->resolver;
 
         if ($resolver instanceof Resolver) {
@@ -357,32 +362,47 @@ final class Run
 
     private function fail(Throwable $error, Type $type, Position $position): ?Bubble
     {
-        $this->errors[] = $this->report($error, $position);
+        $path = ErrorText::path($position->path);
+        $this->notify($error, $path);
+
+        if (!$this->errors->isClosed()) {
+            $this->errors->add(self::report(error: $error, locations: $position->locations(), path: $path));
+        }
 
         return $type instanceof NonNullType ? Bubble::Null : null;
     }
 
-    private function report(Throwable $error, Position $position): GraphQLError
+    /** @param list<string|int> $path */
+    private function notify(Throwable $error, array $path): void
     {
-        if ($this->scope->onError !== null) {
-            try {
-                ($this->scope->onError)($error, $position->path);
-            } catch (Throwable) {
-                // The callback reports; its own failure must not change the response.
-            }
+        if ($this->scope->onError === null) {
+            return;
         }
 
+        try {
+            ($this->scope->onError)($error, $path);
+        } catch (Throwable) {
+            // The callback reports; its own failure must not change the response.
+        }
+    }
+
+    /**
+     * @param list<Location> $locations
+     * @param list<string|int> $path
+     */
+    private static function report(Throwable $error, array $locations, array $path): GraphQLError
+    {
         if ($error instanceof ClientSafe) {
-            return new GraphQLError(message: $error->clientMessage(), locations: $position->locations(), path: $position->path, extensions: $error->extensions());
+            return new GraphQLError(message: $error->clientMessage(), locations: $locations, path: $path, extensions: $error->extensions());
         }
 
         $failure = Failure::of($error);
 
         if ($failure->category->isClientFault()) {
-            return new GraphQLError(message: $failure->message, locations: $position->locations(), path: $position->path, extensions: self::extensionsOf($failure));
+            return new GraphQLError(message: $failure->message, locations: $locations, path: $path, extensions: self::extensionsOf($failure));
         }
 
-        return new GraphQLError(message: 'Internal server error.', locations: $position->locations(), path: $position->path, extensions: ['code' => GraphQLError::INTERNAL_SERVER_ERROR]);
+        return new GraphQLError(message: 'Internal server error.', locations: $locations, path: $path, extensions: ['code' => GraphQLError::INTERNAL_SERVER_ERROR]);
     }
 
     /**

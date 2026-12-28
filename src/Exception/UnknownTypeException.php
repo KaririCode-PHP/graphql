@@ -28,7 +28,19 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new FieldDefinition(name: 'user', type: 'Usr');   // in a schema without Usr: UnknownTypeException GQL_2604
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\UnknownTypeException;
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [new FieldDefinition('user', 'Usr')]));
+ * } catch (UnknownTypeException $refused) {
+ *     assert($refused->typeName === 'Usr' && $refused->coordinate === 'Query.user');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10 (type
  * validation); KaririCode Specification 4.8.1 §8.4; ADR-004, ADR-009.

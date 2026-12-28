@@ -26,11 +26,18 @@ namespace KaririCode\GraphQL\Exception;
  *
  * Example:
  *
- *     try {
- *         $field = new Field(name: $name);
- *     } catch (InvalidOperationException) {
- *         return $badRequest;
- *     }
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\InvalidOperationException;
+ *
+ * try {
+ *     new Field('order-total');
+ * } catch (InvalidOperationException $refused) {
+ *     assert($refused->errorCode === GqlCode::InvalidDocumentName);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-004, ADR-009.
  *

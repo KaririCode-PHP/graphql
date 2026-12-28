@@ -28,7 +28,23 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new NonNullType(new NonNullType('ID'));   // NestedNonNullException GQL_2612
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\NestedNonNullException;
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [
+ *         new FieldDefinition('id', new NonNullType(new NonNullType('ID'))),
+ *     ]));
+ * } catch (NestedNonNullException $refused) {
+ *     assert($refused->errorCode === GqlCode::NestedNonNull);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3.11 (non-null); KaririCode
  * Specification 4.8.1 §8.4; ADR-004, ADR-009.

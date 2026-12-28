@@ -24,7 +24,31 @@ use KaririCode\GraphQL\Enum\DocumentElement;
  *
  * Example:
  *
- *     new Field('email', directives: [new Directive('include', ['if' => new Variable('withEmail')])]);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Directive;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Language\Variable;
+ * use KaririCode\GraphQL\Core\Language\VariableDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('email', 'String')]));
+ * $include = new Directive('include', ['if' => new Variable('withEmail')]);
+ * $email = new Field('email', directives: [$include]);
+ * $query = new Operation(OperationType::Query, [$email], variables: [
+ *     new VariableDefinition('withEmail', new NonNullType('Boolean')),
+ * ]);
+ *
+ * $customer = ['email' => 'ana@example.com'];
+ * $result = (new Executor($schema))->execute($query, ['withEmail' => false], $customer);
+ *
+ * assert($result->data === []);
+ * ```
  *
  * References: GraphQL October 2021 §2.12 (directives) and §3.13.1–§3.13.2
  * (@skip, @include).

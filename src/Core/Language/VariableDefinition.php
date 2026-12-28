@@ -28,8 +28,15 @@ use KaririCode\GraphQL\Enum\DocumentElement;
  *
  * Example:
  *
- *     new VariableDefinition('first', 'Int', defaultValue: 10);
- *     new VariableDefinition('id', new NonNullType('ID'));
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\VariableDefinition;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ *
+ * $first = new VariableDefinition('first', 'Int', defaultValue: 10);
+ * $id = new VariableDefinition('id', new NonNullType('ID'));
+ *
+ * assert($first->hasDefault() && !$id->hasDefault());
+ * ```
  *
  * References: GraphQL October 2021 §2.10 (variables) and §6.1.2
  * (CoerceVariableValues).

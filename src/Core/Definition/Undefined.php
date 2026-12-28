@@ -22,7 +22,16 @@ namespace KaririCode\GraphQL\Core\Definition;
  *
  * Example:
  *
- *     (new Argument('limit', 'Int'))->defaultValue === Undefined::Value; // no default
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\Undefined;
+ *
+ * $limit = new Argument('limit', 'Int');
+ * $offset = new Argument('offset', 'Int', defaultValue: null);
+ *
+ * assert($limit->defaultValue === Undefined::Value);   // no default at all
+ * assert($offset->hasDefault() && $offset->defaultValue === null);
+ * ```
  *
  * References: GraphQL October 2021 §6.4.1 (CoerceArgumentValues) and
  * §6.1.2 (CoerceVariableValues).

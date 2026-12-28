@@ -29,7 +29,16 @@ use KaririCode\GraphQL\Exception\InvalidOutputValueException;
  *
  * Example:
  *
- *     ScalarTypeName::Int->type()->serialize('42'); // 42
+ * ```php
+ * use KaririCode\GraphQL\Contract\LeafType;
+ * use KaririCode\GraphQL\Enum\ScalarTypeName;
+ *
+ * $quantity = ScalarTypeName::Int->type();
+ *
+ * assert($quantity instanceof LeafType);
+ * assert($quantity->serialize('42') === 42);    // a result converts without loss
+ * assert($quantity->parseValue(3) === 3);       // an input must already be an integer
+ * ```
  *
  * References: GraphQL October 2021 §3.5 (scalars) and §3.9 (enums).
  *

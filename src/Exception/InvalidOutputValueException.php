@@ -34,7 +34,19 @@ use KaririCode\GraphQL\Core\Error\GraphQLError;
  *
  * Example:
  *
- *     Scalars::int()->serialize('abc');   // InvalidOutputValueException GQL_2641
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\Scalars;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\InvalidOutputValueException;
+ *
+ * try {
+ *     Scalars::int()->serialize('abc');
+ * } catch (InvalidOutputValueException $refused) {
+ *     assert($refused->errorCode === GqlCode::InvalidOutputValue);
+ *     assert($refused->value === 'abc');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3.5 (result coercion) and §6.4.3
  * (value completion); KaririCode Specification 4.8.1 §8.4; ADR-005,

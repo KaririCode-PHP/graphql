@@ -36,7 +36,19 @@ use KaririCode\GraphQL\Core\Type\UnionType;
  *
  * Example:
  *
- *     $types = (new TypeCollector())->collect([$query, null, null, $user]);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\TypeCollector;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $customer = new ObjectType('Customer', [new FieldDefinition('name', 'String')]);
+ * $query = new ObjectType('Query', [new FieldDefinition('customer', $customer)]);
+ *
+ * $types = (new TypeCollector())->collect([$query, null, null]);
+ *
+ * assert($types['Customer'] === $customer);
+ * assert(isset($types['Query'], $types['String'], $types['ID']));
+ * ```
  *
  * References: GraphQL October 2021 §3.3 (schema: all types).
  *

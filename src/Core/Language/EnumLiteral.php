@@ -26,7 +26,31 @@ use KaririCode\GraphQL\Exception\InvalidDocumentNameException;
  *
  * Example:
  *
- *     new Field('users', arguments: ['status' => new EnumLiteral('ACTIVE')], selectionSet: [new Field('id')]);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\EnumLiteral;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\EnumType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $status = new EnumType('Status', ['ACTIVE', 'CLOSED']);
+ * $schema = new Schema(new ObjectType('Query', [
+ *     new FieldDefinition('accounts', 'String', [new Argument('status', $status)],
+ *         static fn (mixed $root, array $args): string => $args['status']),
+ * ]));
+ * $executor = new Executor($schema);
+ * $ask = static fn (mixed $value) => $executor->execute(
+ *     new Operation(OperationType::Query, [new Field('accounts', ['status' => $value])]),
+ * );
+ *
+ * assert($ask(new EnumLiteral('ACTIVE'))->data === ['accounts' => 'ACTIVE']);
+ * assert($ask('ACTIVE')->hasErrors());   // a quoted string is not an enum literal
+ * ```
  *
  * References: GraphQL October 2021 §2.9.6 (enum value).
  *

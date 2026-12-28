@@ -16,6 +16,7 @@ use KaririCode\GraphQL\Core\Language\Variable;
 use KaririCode\GraphQL\Core\Language\VariableDefinition;
 use KaririCode\GraphQL\Tests\Support\Blog;
 use KaririCode\GraphQL\Core\Type\NonNullType;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -101,6 +102,7 @@ final class BlogApiTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anAbusiveQueryIsRejectedBeforeAnyLoad(): void
     {
         $blog = new Blog();

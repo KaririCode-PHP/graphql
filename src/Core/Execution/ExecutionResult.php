@@ -25,8 +25,22 @@ use KaririCode\GraphQL\Core\Error\GraphQLError;
  *
  * Example:
  *
- *     $result = $executor->execute($operation, variables: ['id' => '42']);
- *     echo json_encode($result->toResponse(), JSON_THROW_ON_ERROR);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\Executor;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ *
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('total', 'Int')]));
+ * $query = new Operation(OperationType::Query, [new Field('total')]);
+ * $result = (new Executor($schema))->execute($query, rootValue: ['total' => 1990]);
+ *
+ * assert(!$result->hasErrors());
+ * assert(json_encode($result->toResponse()) === '{"data":{"total":1990}}');
+ * ```
  *
  * References: GraphQL October 2021 §7.1 (response format).
  *

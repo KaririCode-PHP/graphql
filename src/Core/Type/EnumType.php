@@ -34,9 +34,20 @@ use UnitEnum;
  *
  * Example:
  *
- *     $status = new EnumType('Status', ['ACTIVE', 'SUSPENDED']);
- *     $role = EnumType::fromEnum('Role', Role::class);
- *     $role->serialize(Role::Admin); // 'Admin'
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\EnumType;
+ *
+ * enum Role: string
+ * {
+ *     case Admin = 'a';
+ *     case Guest = 'g';
+ * }
+ *
+ * $role = EnumType::fromEnum('Role', Role::class);
+ *
+ * assert($role->serialize(Role::Admin) === 'Admin');
+ * assert($role->parseValue('Guest') === Role::Guest);
+ * ```
  *
  * References: GraphQL October 2021 §3.9 (enums).
  *

@@ -20,6 +20,7 @@ use KaririCode\GraphQL\Core\Type\Scalars;
 use KaririCode\GraphQL\Core\Type\ScalarType;
 use KaririCode\GraphQL\Core\Type\UnionType;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -197,6 +198,7 @@ final class SchemaTest extends TestCase
 
     /** @param \Closure(): Schema $build */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalidSchemas')]
     public function anInvalidTypeSystemIsRejectedWhenBuilt(\Closure $build, GqlCode $code, string $message): void
     {
@@ -222,6 +224,7 @@ final class SchemaTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('brokenImplementations')]
     public function anObjectMustImplementItsInterfacesAsTheSpecificationSays(InterfaceType $interface, ObjectType $object, string $message): void
     {

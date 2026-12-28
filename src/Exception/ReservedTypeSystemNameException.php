@@ -31,7 +31,23 @@ use KaririCode\GraphQL\Enum\SchemaElement;
  *
  * Example:
  *
- *     new EnumType(name: 'Flag', values: ['true', 'false']);   // ReservedTypeSystemNameException GQL_2602
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\EnumType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\ReservedTypeSystemNameException;
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [
+ *         new FieldDefinition('flag', new EnumType('Flag', ['true', 'false'])),
+ *     ]));
+ * } catch (ReservedTypeSystemNameException $refused) {
+ *     assert($refused->errorCode === GqlCode::ReservedTypeSystemName);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10 (type
  * validation); KaririCode Specification 4.8.1 §8.4; ADR-004, ADR-009.

@@ -23,6 +23,7 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
 use KaririCode\GraphQL\Core\Type\ScalarType;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -92,6 +93,7 @@ final class ValueCoercerTest extends TestCase
 
     /** @param array<string, mixed> $inputs */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('rejectedVariables')]
     public function variablesThatDoNotCoerceAreReportedOneByOne(VariableDefinition $definition, array $inputs, string $message): void
     {
@@ -113,6 +115,7 @@ final class ValueCoercerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRequiredArgumentMustBePresentAndNotNull(): void
     {
         $definitions = [new Argument('id', new NonNullType('ID'))];
@@ -163,6 +166,7 @@ final class ValueCoercerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('rejectedLiterals')]
     public function literalsThatDoNotCoerceAreRejected(mixed $literal, string $type, string $message): void
     {
@@ -184,6 +188,7 @@ final class ValueCoercerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anOutputTypeIsNotAnInputType(): void
     {
         $user = new ObjectType('User', [new FieldDefinition('id', 'ID')]);
@@ -223,5 +228,27 @@ final class ValueCoercerTest extends TestCase
             self::assertSame('[GQL_2640] Leaf type "Zip" refused the value.', $error->getMessage());
             self::assertInstanceOf(InvalidInputValueException::class, $error->getPrevious());
         }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function theErrorsOfVariablesQuoteNoLongNameAndStopAfterTheFirstHundred(): void
+    {
+        $name = str_repeat('n', 64);
+        $key = str_repeat('é ', 32);
+
+        self::assertEquals(
+            [GraphQLError::badInput("Variable \"\${$name}…\" got invalid value {{$key}…: 1}; Field \"{$key}…\" is not defined by type \"Point\".")],
+            $this->coercer->variables([new VariableDefinition($name . 'n', 'Point')], [$name . 'n' => [$key . 'é' => 1]])->errors,
+        );
+
+        $required = static fn(int $count): array => array_map(static fn(int $index): VariableDefinition => new VariableDefinition('v' . $index, new NonNullType('Int')), range(1, $count));
+
+        self::assertCount(100, $this->coercer->variables($required(100), [])->errors);
+
+        $errors = $this->coercer->variables($required(300), [])->errors;
+
+        self::assertCount(101, $errors);
+        self::assertEquals(GraphQLError::badInput('There are more errors; only the first 100 are listed.'), $errors[100]);
     }
 }

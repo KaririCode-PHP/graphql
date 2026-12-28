@@ -21,7 +21,18 @@ namespace KaririCode\GraphQL\Contract;
  *
  * Example:
  *
- *     new Argument('filter', new InputObjectType('UserFilter', [new Argument('name', 'String')]));
+ * ```php
+ * use KaririCode\GraphQL\Contract\InputType;
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Type\InputObjectType;
+ *
+ * $filter = new InputObjectType('OrderFilter', [new Argument('status', 'String')]);
+ * $orders = new FieldDefinition('orders', 'String', [new Argument('filter', $filter)]);
+ *
+ * assert($filter instanceof InputType);
+ * assert($orders->argument('filter')?->type === $filter);
+ * ```
  *
  * References: GraphQL October 2021 §3.4.2 (input and output types).
  *

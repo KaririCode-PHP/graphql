@@ -6,6 +6,81 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.1.0] — 2026-12-28
+
+### Security
+
+- The limits cover every part of an operation that is walked recursively (ASVS V4.3.1): an inline
+  fragment counts towards `maxFields`; one path holds at most twice `maxDepth` inline fragments; an
+  argument value nests at most 512 levels and a variable type has at most 32 list and non-null
+  wrappers, two limits that are fixed (ADR-011). An application with an operation whose fields and inline
+  fragments together exceed `maxFields` raises that limit.
+- `ExecutionLimits` takes an optional `maxValues`, 5,000 by default: the values that the arguments,
+  directives and variable defaults of an operation may hold, counted at each field that uses them
+  (ASVS V4.3.1, ADR-011). A variable is one value, whatever it holds: an application that writes longer
+  lists in its operations sends them as variables, or raises the limit.
+- `ExecutionLimits` takes an optional `maxNameLength`, 256 by default: an operation with a longer
+  alias, field, argument, variable, type, directive or enum name is refused (ADR-011). The names in use
+  are far shorter; an application that generates longer ones raises it.
+- The arguments of a field are coerced once per execution instead of once for each object that holds
+  the field. A custom scalar that builds an object is still asked for each one (ADR-011).
+- Field merging is checked once per selection set of a field, and a conflict inside an inline fragment
+  is reported once.
+- The errors of a response have a bounded size (ASVS V4.3.1, ADR-012): a message and the `path` of an
+  error cut each name that the client chose at 64 characters, a printed list or map is cut after 256
+  bytes, and a response lists 100 errors, then one entry that says there are more. A client that finds a
+  field by the `path` of its error needs aliases of up to 64 characters. `onError` still receives
+  every field error, with the same cut `path`.
+- The checks of variable usages no longer slow down with the number of variables of an unknown type.
+- An error that prints a value of the request reads only the printed part of each string and name in it,
+  so its cost no longer grows with their length.
+
+### Fixed
+
+- A null in a list of non-null items is refused also when a variable carries it, as the GraphQL
+  specification asks: the field fails with `BAD_USER_INPUT`. Before, its resolver got the null. This
+  concerns operations that use a nullable variable with a default as an item of such a list: a client
+  that wants the default leaves the variable out.
+- Composer requires `ext-mbstring`: the printer of error values calls it, so an installation without
+  it failed at run time.
+
+### Changed
+
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+- The tests that expect a refusal form the suite `fail-closed`, which `composer security` runs.
+
+- The project uses KaririCode DevKit 1.15.0, whose own cognitive complexity
+  checks (Specification 4.10.1, E-099) replace the abandoned external rule.
+  CI PHAR pins and the tool lock are updated; the analysis
+  scope and complexity limits are unchanged.
+
+- The baseline of the instruction counts was measured again with PHP 8.4.28 and Valgrind 3.24.0; the
+  workloads and the 1% tolerance are unchanged.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
+
+### Documentation
+
+- `Contract\Resolver` says that an implementation keeps the parameter names: the executor passes the
+  arguments by name.
+- SPEC-001 no longer calls internal six types that the compatibility promise covers.
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101). The DataLoader example runs and
+  shows one batch, and *Limits* names the parser that the application brings.
+
+## [6.0.2] — 2026-12-20
+
+### Documentation
+
+- Route private vulnerability reports to security@kariricode.org and clarify the
+  support boundaries in `SECURITY.md`. No runtime changes.
+
 ## [6.0.1] — 2026-12-18
 
 ### Changed

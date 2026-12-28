@@ -11,6 +11,7 @@ use KaririCode\GraphQL\Integration\GraphQLNormalizer;
 use KaririCode\GraphQL\Core\Language\Field;
 use KaririCode\GraphQL\Core\Language\Operation;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
@@ -59,6 +60,7 @@ final class GraphQLNormalizerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('refused')]
     public function otherRequestsAreLeftToOtherNormalizers(object $request): void
     {

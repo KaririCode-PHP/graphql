@@ -31,11 +31,19 @@ use KaririCode\GraphQL\Contract\ClientSafe;
  *
  * Example:
  *
- *     try {
- *         $id = Scalars::id()->parseValue($input);
- *     } catch (CoercionException $e) {
- *         $error = GraphQLError::badInput($e->clientMessage());
- *     }
+ * ```php
+ * use KaririCode\GraphQL\Contract\ClientSafe;
+ * use KaririCode\GraphQL\Core\Type\Scalars;
+ * use KaririCode\GraphQL\Exception\CoercionException;
+ *
+ * try {
+ *     Scalars::int()->parseValue('many');
+ * } catch (CoercionException $refused) {
+ *     assert($refused instanceof ClientSafe);
+ *     assert($refused->extensions() === ['code' => 'BAD_USER_INPUT']);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3.5 (scalars) and §6.4.3 (value
  * completion); KaririCode Specification 4.8.1 §8.4; ADR-005, ADR-009.

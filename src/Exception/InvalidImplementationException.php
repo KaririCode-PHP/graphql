@@ -31,7 +31,23 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new ObjectType(name: 'User', fields: [], interfaces: ['Node']);   // without id: InvalidImplementationException GQL_2611
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\InterfaceType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\InvalidImplementationException;
+ *
+ * $node = new InterfaceType('Node', [new FieldDefinition('id', 'ID')]);
+ * $user = new ObjectType('User', [new FieldDefinition('name', 'String')], interfaces: [$node]);
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [new FieldDefinition('me', $user)]));
+ * } catch (InvalidImplementationException $refused) {
+ *     assert($refused->coordinate === 'User.id' && $refused->interface === 'Node');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10 (type
  * validation); §3.6.1 (IsValidImplementation); KaririCode Specification

@@ -19,7 +19,9 @@ use KaririCode\GraphQL\Contract\LeafType;
  * InvalidOutputValueException::notRepresentable() and the parser
  * InvalidInputValueException::notRepresentable(): their client messages
  * read as graphql-js words them. Any other exception from the parser
- * reaches the client as 'Expected type "Date".'. The five
+ * reaches the client as 'Expected type "Date".'. An argument for which the
+ * parser returned an object other than an enum case is parsed again for
+ * each object that holds the field; any other is parsed once. The five
  * built-in scalars come from ScalarTypeName::type() and are always part
  * of a schema; fields reference them by name ('Int', 'String').
  *
@@ -31,11 +33,21 @@ use KaririCode\GraphQL\Contract\LeafType;
  *
  * Example:
  *
- *     $date = new ScalarType(
- *         name: 'Date',
- *         serializer: static fn (mixed $value): string => $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : throw InvalidOutputValueException::notRepresentable(value: $value, type: 'Date'),
- *         parser: static fn (mixed $value): \DateTimeImmutable => is_string($value) && ($date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value)) !== false ? $date : throw InvalidInputValueException::notRepresentable(value: $value, type: 'Date'),
- *     );
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\ScalarType;
+ * use KaririCode\GraphQL\Exception\InvalidInputValueException;
+ *
+ * $cents = new ScalarType(
+ *     name: 'Cents',
+ *     serializer: static fn (mixed $value): string => number_format($value / 100, 2),
+ *     parser: static fn (mixed $value): int => is_string($value)
+ *         ? (int) round((float) $value * 100)
+ *         : throw InvalidInputValueException::notRepresentable(value: $value, type: 'Cents'),
+ * );
+ *
+ * assert($cents->serialize(1990) === '19.90');
+ * assert($cents->parseValue('5.00') === 500);
+ * ```
  *
  * References: GraphQL October 2021 §3.5 (scalars).
  *

@@ -83,6 +83,6 @@ some engines do, can leak data the client did not select.
 `CoercionException` is now the interface of three final classes (ADR-009),
 each `ClientSafe`. The client message of an input failure keeps the
 graphql-js wording and prints the value the client sent; its `getMessage()`
-states the rule without the value, which stays in `$value` (E-047), so the
-logs `onError` feeds keep no input of a client. Output failures name the
+states the rule without the value, which stays in `$value` (E-047), so a
+log of the message keeps no input of a client. Output failures name the
 type of a value, never the value, in both messages.

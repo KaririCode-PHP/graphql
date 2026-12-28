@@ -22,6 +22,7 @@ use KaririCode\GraphQL\Core\Language\Variable;
 use KaririCode\GraphQL\Core\Language\VariableDefinition;
 use KaririCode\GraphQL\Core\Type\NonNullType;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -107,6 +108,7 @@ final class LanguageTest extends TestCase
      * @param array<string, mixed> $data
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalidModels')]
     public function aModelNoDocumentCanProduceIsRejected(\Closure $build, string $class, string $message, array $data): void
     {

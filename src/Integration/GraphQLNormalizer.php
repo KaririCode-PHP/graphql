@@ -39,9 +39,17 @@ use Psr\Http\Message\ServerRequestInterface;
  *
  * Example:
  *
- *     $routes->route([OperationType::Query->routerMethod()], '/graphql', $handler);
- *     $request = $request->withAttribute(GraphQLNormalizer::ATTRIBUTE, $operation);
- *     $normalized = (new GraphQLNormalizer())->normalize($request); // GRAPHQL_QUERY /graphql
+ * ```php
+ * // illustrative: needs the application's PSR-7 ServerRequest; the package ships none
+ * use KaririCode\GraphQL\Integration\GraphQLNormalizer;
+ *
+ * $request = $serverRequest->withAttribute(GraphQLNormalizer::ATTRIBUTE, $operation);
+ * $normalizer = new GraphQLNormalizer();
+ *
+ * if ($normalizer->canNormalize($request)) {
+ *     $normalized = $normalizer->normalize($request);   // method GRAPHQL_QUERY, the request's path
+ * }
+ * ```
  *
  * References: kariricode/router RequestNormalizer; GraphQL over HTTP
  * (GET and mutations); ADR-002.

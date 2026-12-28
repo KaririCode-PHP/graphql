@@ -30,7 +30,19 @@ use KaririCode\GraphQL\Enum\SchemaElement;
  *
  * Example:
  *
- *     new EnumType(name: 'Color', values: ['RED', 'RED']);   // DuplicateMemberException GQL_2605
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\EnumType;
+ * use KaririCode\GraphQL\Exception\DuplicateMemberException;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ *
+ * try {
+ *     new EnumType('Color', ['RED', 'RED']);
+ * } catch (DuplicateMemberException $refused) {
+ *     assert($refused->errorCode === GqlCode::DuplicateMember);
+ *     assert($refused->owner === 'Color' && $refused->name === 'RED');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10 (type
  * validation); KaririCode Specification 4.8.1 §8.4; ADR-004, ADR-009.

@@ -25,11 +25,20 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $schema = new Schema(query: $query, types: $types);
- *     } catch (GraphQLException $e) {
- *         $code = $e->errorCode; // a GqlCode case
- *     }
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\GraphQLException;
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [new FieldDefinition('user', 'Usr')]));
+ * } catch (GraphQLException $refused) {
+ *     assert($refused->errorCode === GqlCode::UnknownType);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-004.
  *

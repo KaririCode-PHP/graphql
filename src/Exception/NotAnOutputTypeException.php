@@ -29,7 +29,24 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new FieldDefinition(name: 'author', type: 'AuthorInput');   // NotAnOutputTypeException GQL_2607
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\InputObjectType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\NotAnOutputTypeException;
+ *
+ * $input = new InputObjectType('AuthorInput', [new Argument('name', 'String')]);
+ *
+ * try {
+ *     $author = new FieldDefinition('author', 'AuthorInput');
+ *     new Schema(new ObjectType('Query', [$author]), types: [$input]);
+ * } catch (NotAnOutputTypeException $refused) {
+ *     assert($refused->coordinate === 'Query.author');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3 (type system) and §3.6–§3.10 (type
  * validation); KaririCode Specification 4.8.1 §8.4; ADR-004, ADR-009.

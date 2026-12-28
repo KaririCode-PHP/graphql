@@ -30,7 +30,21 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     $error->errorCode === GqlCode::UnknownType; // [GQL_2604]
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ * use KaririCode\GraphQL\Exception\UnknownTypeException;
+ *
+ * try {
+ *     new Schema(new ObjectType('Query', [new FieldDefinition('user', 'Usr')]));
+ * } catch (UnknownTypeException $refused) {
+ *     assert($refused->errorCode === GqlCode::UnknownType);
+ * }
+ * assert(isset($refused));
+ * assert(GqlCode::prefix() === 'GQL' && GqlCode::UnknownType->value === 2604);
+ * ```
  *
  * References: ADR-004; kariricode/exception CODE-BLOCKS.md.
  *

@@ -31,8 +31,19 @@ use Stringable;
  *
  * Example:
  *
- *     Scalars::int()->serialize(7.0);   // 7
- *     Scalars::int()->parseValue('7');  // InvalidInputValueException: Int cannot represent non-integer value: "7"
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\Scalars;
+ * use KaririCode\GraphQL\Exception\InvalidInputValueException;
+ *
+ * assert(Scalars::int()->serialize(7.0) === 7);
+ *
+ * try {
+ *     Scalars::int()->parseValue('7');
+ * } catch (InvalidInputValueException $refused) {
+ *     assert($refused->clientMessage() === 'Int cannot represent non-integer value: "7"');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §3.5.1–§3.5.5.
  *

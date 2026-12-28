@@ -30,7 +30,17 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new Location(line: 0, column: 3);   // InvalidLocationException GQL_2632
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\Location;
+ * use KaririCode\GraphQL\Exception\InvalidLocationException;
+ *
+ * try {
+ *     new Location(line: 0, column: 3);
+ * } catch (InvalidLocationException $refused) {
+ *     assert($refused->locationLine === 0 && $refused->locationColumn === 3);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §7.1.2 (error locations); KaririCode
  * Specification 4.8.1 §8.4; ADR-004, ADR-009.

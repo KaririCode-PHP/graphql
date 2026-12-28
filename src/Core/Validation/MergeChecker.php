@@ -22,11 +22,14 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
  * that share a response key: the executor merges them and resolves the
  * first, so they must select the same field with the same arguments. Two
  * fields whose parents are different object types never apply to the
- * same value and may differ. Simplified from the specification: the
- * sub-selections of merged fields and their response shapes are not
- * compared (ADR-007).
+ * same value and may differ. A field that conflicts is reported once.
+ * Simplified from the specification: the sub-selections of merged fields
+ * and their response shapes are not compared (ADR-007). In each scope a
+ * field is compared with the first of its key only, so a conflict may be
+ * missed when that first field belongs to another object type.
  *
- * Preconditions: none.
+ * Preconditions: the operation is within the limits (LimitChecker ran):
+ * the check recurses as deep as the fragments and the arguments nest.
  *
  * Thread-safety: immutable; reports into the context of one validation.
  *
@@ -34,8 +37,26 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
  *
  * Example:
  *
- *     // { user(id: 1) { name } user(id: 2) { name } } -> conflict
- *     (new MergeChecker($schema, $context))->check($queryType, $selections);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Language\Field;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ * use KaririCode\GraphQL\Core\Validation\Context;
+ * use KaririCode\GraphQL\Core\Validation\MergeChecker;
+ *
+ * $query = new ObjectType('Query', [new FieldDefinition('order', 'Int', [new Argument('id', 'ID')])]);
+ * $context = new Context();
+ *
+ * // { order(id: 1) order(id: 2) }
+ * (new MergeChecker(new Schema($query), $context))->check($query, [
+ *     new Field('order', ['id' => 1]),
+ *     new Field('order', ['id' => 2]),
+ * ]);
+ *
+ * assert(str_contains($context->errors()[0]->message, 'they have differing arguments'));
+ * ```
  *
  * References: GraphQL October 2021 §5.3.2 (field selection merging).
  *
@@ -51,50 +72,92 @@ final readonly class MergeChecker
     /** @param list<Selection> $selections */
     public function check(CompositeType $parent, array $selections): void
     {
+        if (self::areDistinct($selections)) {
+            return;
+        }
+
+        $fields = [];
+        $this->flatten(parent: $parent, selections: $selections, scopes: [0], fields: $fields);
         $first = [];
 
-        foreach ($this->flatten($parent, $selections) as [$field, $type]) {
+        foreach ($fields as $entry) {
+            [$field, $type, $scopes] = $entry;
             $key = $field->responseKey();
+            $conflict = null;
 
-            if (!array_key_exists($key, $first)) {
-                $first[$key] = [$field, $type];
-
-                continue;
+            foreach ($scopes as $scope) {
+                [$other, $otherType] = $first[$scope][$key] ??= $entry;
+                $conflict ??= $other === $field || self::areExclusive($type, $otherType) ? null : self::conflict($other, $field);
             }
 
-            [$other, $otherType] = $first[$key];
-
-            if ($type instanceof ObjectType && $otherType instanceof ObjectType && $type !== $otherType) {
-                continue;
-            }
-
-            if ($other->name !== $field->name) {
-                $this->context->error("Fields \"{$key}\" conflict because \"{$other->name}\" and \"{$field->name}\" are different fields. Use different aliases on the fields to fetch both if this was intentional.", $field->location);
-            } elseif (!self::same($other->arguments, $field->arguments)) {
-                $this->context->error("Fields \"{$key}\" conflict because they have differing arguments. Use different aliases on the fields to fetch both if this was intentional.", $field->location);
+            if ($conflict !== null) {
+                $this->context->error("Fields \"{$key}\" conflict because {$conflict}. Use different aliases on the fields to fetch both if this was intentional.", $field->location);
             }
         }
     }
 
     /**
-     * @param list<Selection> $selections
+     * Fields only, each with a response key of its own: nothing to merge.
      *
-     * @return list<array{Field, CompositeType}>
+     * @param list<Selection> $selections
      */
-    private function flatten(CompositeType $parent, array $selections): array
+    private static function areDistinct(array $selections): bool
     {
-        $fields = [];
+        $keys = [];
 
         foreach ($selections as $selection) {
-            if ($selection instanceof Field) {
-                $fields[] = [$selection, $parent];
-            } elseif ($selection instanceof InlineFragment) {
-                $type = $selection->typeCondition === null ? $parent : $this->schema->type($selection->typeCondition);
-                array_push($fields, ...$this->flatten($type instanceof CompositeType ? $type : $parent, $selection->selectionSet));
+            if (!$selection instanceof Field || isset($keys[$selection->alias ?? $selection->name])) {
+                return false;
             }
+
+            $keys[$selection->alias ?? $selection->name] = true;
         }
 
-        return $fields;
+        return true;
+    }
+
+    /**
+     * Lists the fields in document order, each with its scopes: the selection
+     * set and the inline fragments that hold it. A field is compared with the
+     * first of its key in each scope, so a scope is known by the position of
+     * its first field, and fragments that start together are one scope.
+     *
+     * @param list<Selection> $selections
+     * @param non-empty-list<int> $scopes
+     * @param list<array{Field, CompositeType, non-empty-list<int>}> $fields
+     */
+    private function flatten(CompositeType $parent, array $selections, array $scopes, array &$fields): void
+    {
+        foreach ($selections as $selection) {
+            if ($selection instanceof Field) {
+                $fields[] = [$selection, $parent, $scopes];
+            } elseif ($selection instanceof InlineFragment) {
+                $type = $selection->typeCondition === null ? $parent : $this->schema->type($selection->typeCondition);
+                $start = count($fields);
+                $this->flatten(
+                    parent: $type instanceof CompositeType ? $type : $parent,
+                    selections: $selection->selectionSet,
+                    scopes: $scopes[count($scopes) - 1] === $start ? $scopes : [...$scopes, $start],
+                    fields: $fields,
+                );
+            }
+        }
+    }
+
+    /** Two different object types never apply to the same value. */
+    private static function areExclusive(CompositeType $left, CompositeType $right): bool
+    {
+        return $left instanceof ObjectType && $right instanceof ObjectType && $left !== $right;
+    }
+
+    /** Why two fields of one response key cannot merge, or null when they can. */
+    private static function conflict(Field $first, Field $second): ?string
+    {
+        if ($first->name !== $second->name) {
+            return "\"{$first->name}\" and \"{$second->name}\" are different fields";
+        }
+
+        return self::same($first->arguments, $second->arguments) ? null : 'they have differing arguments';
     }
 
     /** Structural equality of two argument values, variables and enum literals by name. */

@@ -35,8 +35,22 @@ use Throwable;
  *
  * Example:
  *
- *     $users = new DataLoader(static fn (array $ids): array => $repository->findByIds($ids)); // [id => User]
- *     $author = new FieldDefinition('author', 'User', resolver: static fn (array $post): Deferred => $users->load($post['authorId']));
+ * ```php
+ * use KaririCode\GraphQL\Core\DataLoader\DataLoader;
+ *
+ * $batches = [];
+ * $customers = new DataLoader(static function (array $ids) use (&$batches): array {
+ *     $batches[] = $ids;
+ *     return array_combine($ids, array_map(static fn (int $id): string => "Customer {$id}", $ids));
+ * });
+ *
+ * $first = $customers->load(7);
+ * $second = $customers->load(9);
+ * $customers->load(7);
+ *
+ * assert($first->run() === 'Customer 7' && $second->run() === 'Customer 9');
+ * assert($batches === [[7, 9]]);   // one fetch for every queued key
+ * ```
  *
  * References: ADR-006; the DataLoader pattern (graphql/dataloader).
  *

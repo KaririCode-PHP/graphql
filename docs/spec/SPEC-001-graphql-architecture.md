@@ -1,7 +1,7 @@
 # SPEC-001: KaririCode\GraphQL 6.0
 
-- **Version:** 6.0.0
-- **Standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; GraphQL October 2021
+- **Version:** 6.1.0 (first written for 6.0.0)
+- **Standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; GraphQL October 2021
 - **Error code block:** GQL 2600–2699 (ADR-004, ADR-009)
 
 ## 1. Purpose
@@ -21,15 +21,15 @@ src/
 ├── Core/
 │   ├── DataLoader/ DataLoader
 │   ├── Definition/ FieldDefinition, Argument, EnumValue, Undefined
-│   ├── Error/     GraphQLError, ValuePrinter
-│   ├── Execution/ Executor, ExecutionLimits, ExecutionResult, ResolveInfo, Deferred; Run, FieldCollector, ValueCoercer,
-│   │              VariableValues, Pending, Queue, Position, Scope, Bubble (internal)
+│   ├── Error/     GraphQLError, ValuePrinter; ErrorText, ErrorList (internal)
+│   ├── Execution/ Executor, ExecutionLimits, ExecutionResult, ResolveInfo, Deferred, FieldCollector, ValueCoercer,
+│   │              VariableValues; Run, FieldArguments, LiteralCoercer, Pending, Queue, Position, Scope, Bubble (internal)
 │   ├── Language/  Operation, Field, InlineFragment, Directive, Variable, EnumLiteral, VariableDefinition, Location, Selection, Name
-│   ├── Schema/    Schema; TypeCollector, SchemaValidator, TypeComparator (internal)
+│   ├── Schema/    Schema, TypeCollector, SchemaValidator, TypeComparator
 │   ├── Type/      ScalarType, EnumType, ObjectType, InterfaceType, UnionType, InputObjectType, ListType, NonNullType;
 │   │              Scalars, Members, Notation
 │   └── Validation/ OperationValidator, LimitChecker, SelectionValidator, ValueValidator, VariableValidator, MergeChecker,
-│                  Duplicates, Context, VariableUsage
+│                  Duplicates, Context, VariableUsage; Allowance (internal)
 ├── Enum/          OperationType, ScalarTypeName, SchemaElement, DocumentElement
 ├── Exception/     GqlCode, the marker GraphQLException, the interfaces SchemaException, InvalidOperationException and
 │                  CoercionException, and 21 final exceptions, one per code (ADR-009)
@@ -46,7 +46,7 @@ src/
 | LeafType | `serialize()`, `parseValue()` | ScalarType, EnumType |
 | CompositeType | — | ObjectType, InterfaceType, UnionType |
 | AbstractType | `$resolveType` | InterfaceType, UnionType |
-| Resolver | `resolve($source, $arguments, $context, $info)` | application classes |
+| Resolver | `resolve($source, $arguments, $context, $info)`, called with named arguments | application classes |
 | ClientSafe | `clientMessage()`, `extensions()` | CoercionException, application exceptions |
 
 ## 4. Schema
@@ -71,18 +71,24 @@ defined, resolves name references and validates (`SchemaException`):
 
 `Executor::execute(Operation, variables, rootValue, context)`:
 
-1. `LimitChecker`: depth ≤ `maxDepth` (root fields are level 1, inline
-   fragments add none) and field selections ≤ `maxFields`; on failure,
+1. `LimitChecker`: field depth ≤ `maxDepth` (root fields are level 1,
+   inline fragments add none), selections (fields and inline fragments) ≤
+   `maxFields`, values in arguments, directives and variable defaults ≤
+   `maxValues`, inline fragments on one path ≤ 2 × `maxDepth`, argument
+   values and variable defaults ≤ 512 levels, wrappers of a variable type
+   ≤ 32, characters of each name ≤ `maxNameLength` (ADR-011); on failure,
    only these errors.
 2. Subscriptions are rejected; the root type of the operation must exist.
 3. `VariableValidator::definitions`, `SelectionValidator` (with
-   `ValueValidator` and `MergeChecker`), `VariableValidator::usages`;
+   `ValueValidator`, and `MergeChecker` once per selection set of a
+   field), `VariableValidator::usages`;
    any error → `ExecutionResult::rejected` (no `data`).
 4. `ValueCoercer::variables` (§6.1.2): defaults, required variables,
    input coercion; any error → rejected with `BAD_USER_INPUT`.
 5. `Run::execute`: root fields collected (`FieldCollector`, §6.3.2),
    executed in order (serially for mutations); each field: arguments
-   coerced (§6.4.1), resolver called (closure, `Resolver`, or the
+   coerced (§6.4.1) once per execution, or again for each object when a
+   scalar built an object or a resource (ADR-011), resolver called (closure, `Resolver`, or the
    default: array key, `ArrayAccess` offset, public property), value
    completed (§6.4.3).
 6. The queue of Deferred values drains; `ExecutionResult::executed`.
@@ -100,7 +106,7 @@ defined, resolves name references and validates (`SchemaException`):
 | Object | `isTypeOf` checked when set; sub-selections of all merged fields collected and executed |
 | Interface, Union | `resolveType`, else the possible types' `isTypeOf`, else `__typename` of the value; must be a possible object type |
 
-A failure at a position is recorded once (masked unless ClientSafe,
+A failure at a position is reported once (masked unless ClientSafe,
 ADR-005) and the position becomes null; a non-null position passes the
 null to its parent (`Bubble`), up to `data`.
 
@@ -109,7 +115,7 @@ null to its parent (`Bubble`), up to `data`.
 | Input | Variables (JSON values) | Literals |
 |---|---|---|
 | NonNull | null rejected | null rejected; a variable passes its value |
-| List | a non-list is a list of one | a non-list is a list of one; absent variables in items are null |
+| List | a non-list is a list of one | a non-list is a list of one; an absent variable in an item is null, and a null in a list of non-null items is rejected |
 | Input object | a map; unknown fields rejected; defaults; required fields | the same; absent variables leave the field to its default |
 | Enum | a name string | an `EnumLiteral` |
 | Scalar | `parseValue()` | `parseValue()`; an `EnumLiteral` is rejected |
@@ -141,6 +147,11 @@ the type of the value, never the value. A custom scalar throws
 
 Responses: `errors` first when present, then `data` when executed.
 `locations` come from `Field::$location`; `path` lists keys and indexes.
+
+A message cuts each name of the request at 64 characters and ends at 1024; a
+`path` cuts each key at 64. A response lists its first 100 errors, then one
+entry that says there are more, with the code of the first one left out
+(ADR-012).
 
 ## 9. Exceptions
 
@@ -201,15 +212,15 @@ queue is per execution; `Pending` reactions are queue jobs (ADR-006).
 | src/Core/DataLoader | 1 |
 | src/Core/Definition | 4 |
 | src/Enum | 4 |
-| src/Core/Error | 2 |
+| src/Core/Error | 4 |
 | src/Exception | 26 |
-| src/Core/Execution | 14 |
+| src/Core/Execution | 16 |
 | src/Integration | 1 |
 | src/Core/Language | 10 |
 | src/Core/Schema | 4 |
 | src/Core/Type | 11 |
-| src/Core/Validation | 9 |
-| tests/Unit | 19 |
+| src/Core/Validation | 10 |
+| tests/Unit | 20 |
 | tests/Integration | 1 |
 | tests/Conformance | 6 |
 | tests/Support | 2 |

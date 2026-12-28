@@ -31,7 +31,23 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
  *
  * Example:
  *
- *     $types->isSubType(new NonNullType('User'), 'Node'); // true when User implements Node
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Schema\TypeComparator;
+ * use KaririCode\GraphQL\Core\Type\InterfaceType;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $node = new InterfaceType('Node', [new FieldDefinition('id', 'ID')]);
+ * $user = new ObjectType('User', [new FieldDefinition('id', 'ID')], interfaces: ['Node']);
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('node', $node)]), types: [$user]);
+ * $types = new TypeComparator($schema);
+ *
+ * assert($types->isSubType(new NonNullType('User'), 'Node'));
+ * assert(!$types->isSubType('Node', 'User'));
+ * assert($types->isCompatible(new NonNullType('ID'), 'ID'));
+ * ```
  *
  * References: GraphQL October 2021 §3.7 (IsValidImplementationFieldType),
  * §5.5.2.3 (fragment spread is possible) and §5.8.5 (AreTypesCompatible).

@@ -24,7 +24,19 @@ use KaririCode\GraphQL\Core\Language\Location;
  *
  * Example:
  *
- *     new VariableUsage(name: 'id', type: new NonNullType('ID'), hasLocationDefault: false, location: null);
+ * ```php
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\Notation;
+ * use KaririCode\GraphQL\Core\Validation\Context;
+ * use KaririCode\GraphQL\Core\Validation\VariableUsage;
+ *
+ * $context = new Context();
+ * $type = new NonNullType('ID');
+ * $context->use(new VariableUsage('id', $type, hasLocationDefault: false, location: null));
+ *
+ * assert($context->usages()[0]->name === 'id');
+ * assert(Notation::of($context->usages()[0]->type) === 'ID!');
+ * ```
  *
  * References: GraphQL October 2021 §5.8.5 (all variable usages are
  * allowed).

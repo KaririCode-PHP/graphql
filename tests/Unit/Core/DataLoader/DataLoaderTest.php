@@ -8,6 +8,7 @@ use KaririCode\GraphQL\Core\DataLoader\DataLoader;
 use KaririCode\GraphQL\Exception\GqlCode;
 use KaririCode\GraphQL\Exception\InvalidBatchResultException;
 use KaririCode\GraphQL\Exception\InvalidSettingException;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -44,6 +45,19 @@ final class DataLoaderTest extends TestCase
         self::assertSame(0, $loader->pending());
         self::assertSame('user 1', $cached->run());
         self::assertSame([[1]], $this->batches);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aLoaderNeverServesWhatAnotherOneHolds(): void
+    {
+        $ofOneRequest = new DataLoader(static fn(array $keys): array => array_fill_keys($keys, 'row of the first user'));
+        $ofAnother = new DataLoader(static fn(): array => []);
+        $ofOneRequest->load(1)->run();
+        $ofOneRequest->prime(2, 'primed for the first user');
+
+        self::assertNull($ofAnother->load(1)->run());
+        self::assertNull($ofAnother->load(2)->run());
     }
 
     #[Test]

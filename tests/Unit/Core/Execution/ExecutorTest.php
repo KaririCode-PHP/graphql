@@ -9,6 +9,7 @@ use KaririCode\GraphQL\Contract\Resolver;
 use KaririCode\GraphQL\Core\Definition\Argument;
 use KaririCode\GraphQL\Core\Definition\FieldDefinition;
 use KaririCode\GraphQL\Enum\OperationType;
+use KaririCode\GraphQL\Core\Error\GraphQLError;
 use KaririCode\GraphQL\Core\Execution\Deferred;
 use KaririCode\GraphQL\Core\Execution\ExecutionLimits;
 use KaririCode\GraphQL\Core\Execution\Executor;
@@ -26,12 +27,14 @@ use KaririCode\GraphQL\Core\Schema\Schema;
 use KaririCode\GraphQL\Tests\Support\Blog;
 use KaririCode\GraphQL\Tests\Support\NotFound;
 use KaririCode\GraphQL\Core\Type\EnumType;
+use KaririCode\GraphQL\Core\Type\InputObjectType;
 use KaririCode\GraphQL\Core\Type\InterfaceType;
 use KaririCode\GraphQL\Core\Type\ListType;
 use KaririCode\GraphQL\Core\Type\NonNullType;
 use KaririCode\GraphQL\Core\Type\ObjectType;
 use KaririCode\GraphQL\Core\Type\UnionType;
 use LogicException;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -195,6 +198,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFieldErrorBecomesNullWithAnErrorAtItsPath(): void
     {
         $errors = [];
@@ -286,6 +290,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function isTypeOfRejectsAValueOfAnotherType(): void
     {
         $schema = new Schema(new ObjectType('Query', [new FieldDefinition('user', new ObjectType('User', [new FieldDefinition('id', 'ID')], isTypeOf: static fn(mixed $value): bool => is_array($value) && isset($value['id'])), resolver: static fn(): array => ['name' => 'x'])]));
@@ -318,6 +323,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anAbstractTypeThatCannotBeResolvedFailsTheField(): void
     {
         $node = new InterfaceType('Node', [new FieldDefinition('id', 'ID')]);
@@ -335,6 +341,7 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function argumentErrorsAtRunTimeFailTheFieldWithBadUserInput(): void
     {
         $schema = new Schema(new ObjectType('Query', [new FieldDefinition('day', 'String', [new Argument('date', new NonNullType(new \KaririCode\GraphQL\Core\Type\ScalarType('Date', static fn(mixed $value): mixed => $value, static fn(mixed $value): never => throw new LogicException('internal parser detail'))))], resolver: static fn(): string => 'never')]));
@@ -360,6 +367,35 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aNullInAListOfNonNullItemsNeverReachesTheResolver(): void
+    {
+        $words = new ListType(new NonNullType('String'));
+        $filter = new InputObjectType('Filter', [new Argument('words', $words)]);
+        $literal = ['a', new Variable('w')];
+
+        foreach (['words' => $literal, 'filter' => ['words' => $literal]] as $argument => $value) {
+            /** @var ArrayObject<int, mixed> $received */
+            $received = new ArrayObject();
+            $resolver = static function (mixed $source, array $arguments) use ($received): int {
+                $received->append($arguments);
+
+                return 1;
+            };
+            $schema = new Schema(new ObjectType('Query', [new FieldDefinition('find', 'Int', [new Argument('words', $words), new Argument('filter', $filter)], resolver: $resolver)]));
+            $operation = new Operation(OperationType::Query, [new Field('find', [$argument => $value])], variables: [new VariableDefinition('w', 'String', 'b')]);
+
+            self::assertSame(['data' => ['find' => 1]], (new Executor($schema))->execute($operation)->toResponse());
+            self::assertSame(
+                ['errors' => [['message' => "Argument \"{$argument}\" has invalid value null; Expected non-nullable type \"String!\" not to be null.", 'path' => ['find'], 'extensions' => ['code' => 'BAD_USER_INPUT']]], 'data' => ['find' => null]],
+                (new Executor($schema))->execute($operation, ['w' => null])->toResponse(),
+            );
+            self::assertCount(1, $received);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function aRejectedRequestHasNoData(): void
     {
         $invalid = self::query([new Field('nope')]);
@@ -370,6 +406,59 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aLongAliasIsCutInThePathOfAnError(): void
+    {
+        $paths = [];
+        $seen = null;
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('a', 'Int', resolver: static function (mixed $source, array $arguments, mixed $context, ResolveInfo $info) use (&$seen): never {
+            $seen = $info->path;
+
+            throw new RuntimeException('down');
+        })]));
+        $executor = new Executor($schema, onError: static function (Throwable $error, array $path) use (&$paths): void {
+            $paths[] = $path;
+        });
+        $name = str_repeat('n', 64);
+
+        $result = $executor->execute(new Operation(OperationType::Query, [new Field('a', alias: $name), new Field('a', alias: $name . 'n')]));
+
+        self::assertSame([[$name], [$name . '…']], array_map(static fn(GraphQLError $error): array => $error->path, $result->errors));
+        self::assertSame([[$name], [$name . '…']], $paths);
+        self::assertSame([$name . 'n'], $seen);
+        self::assertSame([$name => null, $name . 'n' => null], $result->data);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aResponseListsTheFirstHundredFieldErrorsAndOnErrorReceivesAll(): void
+    {
+        $row = new ObjectType('Row', [new FieldDefinition('a', 'Int', resolver: static fn(): never => throw new NotFound('row 7'))]);
+        $execute = static function (int $rows) use ($row): array {
+            $reported = [];
+            $schema = new Schema(new ObjectType('Query', [new FieldDefinition('rows', new ListType($row), resolver: static fn(): array => array_fill(0, $rows, []))]));
+            $executor = new Executor($schema, onError: static function (Throwable $error, array $path) use (&$reported): void {
+                $reported[] = $path;
+            });
+
+            return [$executor->execute(new Operation(OperationType::Query, [new Field('rows', selectionSet: [new Field('a')])]))->errors, $reported];
+        };
+
+        [$errors, $reported] = $execute(100);
+
+        self::assertCount(100, $errors);
+        self::assertCount(100, $reported);
+
+        [$errors, $reported] = $execute(250);
+
+        self::assertCount(101, $errors);
+        self::assertSame(['rows', 99, 'a'], $errors[99]->path);
+        self::assertEquals(new GraphQLError('There are more errors; only the first 100 are listed.', extensions: ['code' => (new NotFound())->extensions()['code']]), $errors[100]);
+        self::assertCount(250, $reported);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function limitsApplyBeforeAnyResolverRuns(): void
     {
         $calls = 0;
@@ -381,6 +470,62 @@ final class ExecutorTest extends TestCase
 
         self::assertSame(['errors' => [['message' => 'The operation selects more than 1 fields.', 'extensions' => ['code' => 'GRAPHQL_VALIDATION_FAILED']]]], $result->toResponse());
         self::assertSame(0, $calls);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aLongAliasIsRefusedBeforeAnyResolverRuns(): void
+    {
+        $calls = 0;
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('a', 'Int', resolver: static function () use (&$calls): int {
+            return ++$calls;
+        })]));
+
+        $result = (new Executor($schema))->execute(new Operation(OperationType::Query, [new Field('a', alias: str_repeat('n', 257))]));
+
+        self::assertSame(['errors' => [['message' => 'The name "' . str_repeat('n', 64) . '…" is longer than 256 characters.', 'extensions' => ['code' => 'GRAPHQL_VALIDATION_FAILED']]]], $result->toResponse());
+        self::assertSame(0, $calls);
+    }
+
+    #[Test]
+    public function aVariableIsOneValueWhateverItHolds(): void
+    {
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('all', new ListType('Int'), [new Argument('numbers', new ListType('Int'))], resolver: static fn(mixed $root, array $arguments): mixed => $arguments['numbers'])]));
+        $operation = new Operation(OperationType::Query, [new Field('all', ['numbers' => new Variable('numbers')])], variables: [new VariableDefinition('numbers', new ListType('Int'))]);
+
+        self::assertSame(['data' => ['all' => range(1, 100)]], (new Executor($schema, new ExecutionLimits(maxValues: 1)))->execute($operation, ['numbers' => range(1, 100)])->toResponse());
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aHostileFragmentNestingIsRefusedBeforeAnyResolverRuns(): void
+    {
+        $calls = 0;
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('a', 'Int', resolver: static function () use (&$calls): int {
+            return ++$calls;
+        })]));
+        $selection = new Field('a');
+
+        for ($level = 0; $level < 5000; ++$level) {
+            $selection = new InlineFragment([$selection]);
+        }
+
+        $result = (new Executor($schema))->execute(new Operation(OperationType::Query, [$selection]));
+
+        self::assertSame(['errors' => [['message' => 'The operation nests inline fragments more than 30 levels deep.', 'extensions' => ['code' => 'GRAPHQL_VALIDATION_FAILED']]]], $result->toResponse());
+        self::assertSame(0, $calls);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function whatTheClientDidNotSelectStaysOutOfTheResponse(): void
+    {
+        $account = new ObjectType('Account', [new FieldDefinition('id', 'ID'), new FieldDefinition('token', 'String')]);
+        $schema = new Schema(new ObjectType('Query', [new FieldDefinition('account', $account, resolver: static fn(): array => ['id' => 1, 'token' => 'hunter2', 'internalNote' => 'vip'])]));
+
+        $response = (new Executor($schema))->execute(new Operation(OperationType::Query, [new Field('account', selectionSet: [new Field('id')])]))->toResponse();
+
+        self::assertSame(['data' => ['account' => ['id' => '1']]], $response);
     }
 
     #[Test]

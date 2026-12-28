@@ -22,7 +22,18 @@ namespace KaririCode\GraphQL\Core\Definition;
  *
  * Example:
  *
- *     new EnumType('Role', ['ADMIN' => new EnumValue(Role::Admin), 'GUEST' => new EnumValue(Role::Guest, deprecationReason: 'Use VISITOR.')]);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\EnumValue;
+ * use KaririCode\GraphQL\Core\Type\EnumType;
+ *
+ * $status = new EnumType('OrderStatus', [
+ *     'PAID' => new EnumValue(2),
+ *     'OPEN' => new EnumValue(1, deprecationReason: 'Use PENDING.'),
+ * ]);
+ *
+ * assert($status->serialize(2) === 'PAID');
+ * assert($status->value('OPEN')?->isDeprecated() === true);
+ * ```
  *
  * References: GraphQL October 2021 §3.9 (enums).
  *

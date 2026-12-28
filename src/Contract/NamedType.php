@@ -21,7 +21,18 @@ namespace KaririCode\GraphQL\Contract;
  *
  * Example:
  *
- *     $schema->type('User')?->name; // 'User'
+ * ```php
+ * use KaririCode\GraphQL\Contract\NamedType;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $product = new ObjectType('Product', [new FieldDefinition('sku', 'ID')], description: 'An item.');
+ * $schema = new Schema(new ObjectType('Query', [new FieldDefinition('product', $product)]));
+ *
+ * $type = $schema->type('Product');
+ * assert($type instanceof NamedType && $type->description === 'An item.');
+ * ```
  *
  * References: GraphQL October 2021 §2.1.9 (names) and §3.
  *

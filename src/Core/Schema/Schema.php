@@ -38,10 +38,22 @@ use KaririCode\GraphQL\Core\Type\UnionType;
  *
  * Example:
  *
- *     $schema = new Schema(
- *         query: new ObjectType('Query', [new FieldDefinition('user', 'User', [new Argument('id', new NonNullType('ID'))], resolver: $findUser)]),
- *         types: [$user],
- *     );
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\ListType;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $customer = new ObjectType('Customer', [new FieldDefinition('name', 'String')]);
+ * $schema = new Schema(
+ *     query: new ObjectType('Query', [new FieldDefinition('customer', 'Customer')]),
+ *     types: [$customer],   // referenced only by name, so it is listed here
+ * );
+ *
+ * assert($schema->type('Customer') === $customer);
+ * assert($schema->named(new NonNullType(new ListType('Customer'))) === $customer);
+ * ```
  *
  * References: GraphQL October 2021 §3.3 (schema) and §3.6–§3.10 (type
  * validation); ADR-001.

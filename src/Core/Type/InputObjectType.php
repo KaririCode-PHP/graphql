@@ -26,10 +26,31 @@ use KaririCode\GraphQL\Core\Definition\Argument;
  *
  * Example:
  *
- *     $filter = new InputObjectType('PostFilter', [
- *         new Argument('author', 'ID'),
- *         new Argument('first', 'Int', defaultValue: 10),
- *     ]);
+ * ```php
+ * use KaririCode\GraphQL\Core\Definition\Argument;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Execution\ValueCoercer;
+ * use KaririCode\GraphQL\Core\Schema\Schema;
+ * use KaririCode\GraphQL\Core\Type\InputObjectType;
+ * use KaririCode\GraphQL\Core\Type\NonNullType;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $filter = new InputObjectType('OrderFilter', [
+ *     new Argument('customer', new NonNullType('ID')),
+ *     new Argument('first', 'Int', defaultValue: 10),
+ * ]);
+ * $schema = new Schema(new ObjectType('Query', [
+ *     new FieldDefinition('orders', 'String', [new Argument('filter', $filter)]),
+ * ]));
+ *
+ * $arguments = (new ValueCoercer($schema))->arguments(
+ *     $schema->query->field('orders')->arguments,
+ *     ['filter' => ['customer' => 7]],
+ *     variables: [],
+ * );
+ *
+ * assert($arguments === ['filter' => ['customer' => '7', 'first' => 10]]);
+ * ```
  *
  * References: GraphQL October 2021 §3.10 (input objects).
  *

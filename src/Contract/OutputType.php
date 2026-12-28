@@ -21,7 +21,19 @@ namespace KaririCode\GraphQL\Contract;
  *
  * Example:
  *
- *     new FieldDefinition('friends', new ListType('User'));
+ * ```php
+ * use KaririCode\GraphQL\Contract\OutputType;
+ * use KaririCode\GraphQL\Core\Definition\FieldDefinition;
+ * use KaririCode\GraphQL\Core\Type\ListType;
+ * use KaririCode\GraphQL\Core\Type\Notation;
+ * use KaririCode\GraphQL\Core\Type\ObjectType;
+ *
+ * $item = new ObjectType('Item', [new FieldDefinition('sku', 'ID')]);
+ * $items = new FieldDefinition('items', new ListType($item));
+ *
+ * assert($item instanceof OutputType);
+ * assert($items->type instanceof OutputType && Notation::of($items->type) === '[Item]');
+ * ```
  *
  * References: GraphQL October 2021 §3.4.2 (input and output types).
  *

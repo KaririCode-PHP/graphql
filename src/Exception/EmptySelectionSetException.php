@@ -30,7 +30,19 @@ use KaririCode\Exception\ProtocolException;
  *
  * Example:
  *
- *     new Operation(type: OperationType::Query, selections: []);   // EmptySelectionSetException GQL_2631
+ * ```php
+ * use KaririCode\GraphQL\Core\Language\Operation;
+ * use KaririCode\GraphQL\Enum\OperationType;
+ * use KaririCode\GraphQL\Exception\EmptySelectionSetException;
+ * use KaririCode\GraphQL\Exception\GqlCode;
+ *
+ * try {
+ *     new Operation(OperationType::Query, selectionSet: []);
+ * } catch (EmptySelectionSetException $refused) {
+ *     assert($refused->errorCode === GqlCode::EmptySelectionSet);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: GraphQL October 2021 §2.4 (selection sets); KaririCode
  * Specification 4.8.1 §8.4; ADR-004, ADR-009.
