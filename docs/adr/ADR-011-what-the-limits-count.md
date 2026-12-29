@@ -117,3 +117,15 @@ parameter in a minor release; its existing parameters stay as they are.
 
 - OWASP ASVS 5.0 V4.3.1.
 - ADR-001, ADR-007.
+
+## Amendment — 6.1.0 (2026-12-28)
+
+These limits narrow what `Executor::execute()` accepts: 6.0.2 ran an operation
+beyond one of them, and 6.1.0 answers it with `GRAPHQL_VALIDATION_FAILED` and no
+data. KaririCode Specification 4.11.0 §32.3 does not allow that within a major
+version, and makes no exception for security. It is therefore an exception of
+this package, and the README names it under *Compatibility*. It does not wait
+for 7.0, because until then one request could take the memory of a process. An
+application whose operations need more raises `maxFields`, `maxDepth`,
+`maxValues` or `maxNameLength`; the 512 levels of a value and the 32 wrappers of
+a type are fixed.

@@ -502,6 +502,11 @@ The records of earlier versions stay in [docs/quality](docs/quality).
 
 The 89 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). The 11 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
+6.1.0 makes two exceptions:
+
+- For security, it refuses operations that 6.0.2 ran. An operation beyond one of the new [limits](#limits) is answered with `GRAPHQL_VALIDATION_FAILED`, before any resolver runs. It holds at most 5,000 values, names of 256 characters, values nested 512 levels, 32 list and non-null wrappers around a variable type, and twice `maxDepth` inline fragments on one path; and `maxFields` counts its inline fragments as well as its fields. If your operations need more, raise the limit in `ExecutionLimits`, where only the 512 levels and the 32 wrappers are fixed, or send a long list as a variable, which is one value. The change did not wait for 7.0, because until then one request could take the memory of a process ([ADR-011](docs/adr/ADR-011-what-the-limits-count.md)).
+- To correct a wrong result, it refuses a null that a variable carries into a list of non-null items: the field fails with `BAD_USER_INPUT` (`InvalidInputValueException`, 2640). 6.0.2 gave that null to the resolver, against the schema. This concerns a nullable variable with a default: a client that wants the default leaves the variable out, and a schema whose resolver takes null declares the items nullable ([ADR-007](docs/adr/ADR-007-validation-limits-and-the-executed-subset.md)).
+
 ## Development
 
 The gates run through [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
