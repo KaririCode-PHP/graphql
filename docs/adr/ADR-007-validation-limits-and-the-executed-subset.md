@@ -89,3 +89,19 @@ mutations safely.
 - GraphQL October 2021 §5 and §6.1: https://spec.graphql.org/October2021/#sec-Validation
 - OWASP ASVS 5.0 V4.3.1, V4.3.2.
 - ADR-001, ADR-005.
+
+## Amendment — 6.1.0 (2026-12-28)
+
+A nullable variable with a default may stand where the type is non-null
+(§5.8.5), and a request can still send null for it. In a non-null argument or
+input field such a null already failed; as an item of a list of non-null items,
+6.0.2 gave it to the resolver. Since 6.1.0 the field fails there too, with
+`BAD_USER_INPUT` (`InvalidInputValueException`, GQL_2640), as the GraphQL
+specification asks.
+
+This narrows what 6.x accepts, which KaririCode Specification 4.11.0 §32.3 does
+not allow within a major version. It is therefore an exception of this package,
+to correct a wrong result, and the README names it under *Compatibility*. It
+does not wait for 7.0, because until then a resolver could receive a null that
+its schema rules out. A client that wants the default leaves the variable out,
+and a schema whose resolver takes null declares the items nullable.

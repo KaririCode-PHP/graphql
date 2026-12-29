@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+
+- The README, under *Compatibility*, ADR-007 and ADR-011 name what 6.1.0 refuses and 6.0.2
+  accepted as exceptions to the compatibility promise: an operation beyond the new limits, and a
+  null that a variable carries into a list of non-null items.
+- SPEC-001 calls ARFA level 1 by its name in the standard, Core.
+- SECURITY.md says why each runtime dependency is needed, and that each release is a signed tag.
+
 ## [6.1.0] — 2026-12-28
 
 ### Security
