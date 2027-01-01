@@ -103,7 +103,7 @@ defined, resolves name references and validates (`SchemaException`):
 | null | null |
 | List | each item of an iterable completed with its index in the path; not iterable → 2641 |
 | Scalar, Enum | `serialize()` |
-| Object | `isTypeOf` checked when set; sub-selections of all merged fields collected and executed |
+| Object | `isTypeOf` checked when set; sub-selections of all merged fields collected and executed; a `stdClass` when `@skip` and `@include` leave no field |
 | Interface, Union | `resolveType`, else the possible types' `isTypeOf`, else `__typename` of the value; must be a possible object type |
 
 A failure at a position is reported once (masked unless ClientSafe,

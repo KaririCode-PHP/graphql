@@ -97,6 +97,18 @@ final class ExecutorTest extends TestCase
     }
 
     #[Test]
+    public function aSelectionWithoutAFieldLeftIsAnObjectAndAnEmptyListAList(): void
+    {
+        $nothing = new Field('id', directives: [new Directive('skip', ['if' => true])]);
+
+        $response = self::query([new Field('user', ['id' => '1'], [$nothing]), new Field('posts', selectionSet: [$nothing])]);
+        $withoutData = self::query([new Field('posts', selectionSet: [new Field('id')], directives: [new Directive('include', ['if' => false])])]);
+
+        self::assertStringStartsWith('{"data":{"user":{},"posts":[{}', json_encode($response, JSON_THROW_ON_ERROR));
+        self::assertSame('{"data":{}}', json_encode($withoutData, JSON_THROW_ON_ERROR));
+    }
+
+    #[Test]
     public function skipAndIncludeFollowTheirConditions(): void
     {
         $operation = new Operation(OperationType::Query, [new Field('post', ['id' => '10'], [

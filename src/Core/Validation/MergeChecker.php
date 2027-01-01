@@ -86,8 +86,15 @@ final readonly class MergeChecker
             $conflict = null;
 
             foreach ($scopes as $scope) {
-                [$other, $otherType] = $first[$scope][$key] ??= $entry;
-                $conflict ??= $other === $field || self::areExclusive($type, $otherType) ? null : self::conflict($other, $field);
+                $place = $scope . ':' . $key;
+                $seen = $first[$place] ?? [];
+                // The first field of each type: a later one of its type that agrees with it conflicts with the same fields
+                $seen[spl_object_id($type)] ??= $entry;
+                $first[$place] = $seen;
+
+                foreach ($seen as [$other, $otherType]) {
+                    $conflict ??= $other === $field || self::areExclusive($type, $otherType) ? null : self::conflict($other, $field);
+                }
             }
 
             if ($conflict !== null) {
@@ -119,8 +126,9 @@ final readonly class MergeChecker
     /**
      * Lists the fields in document order, each with its scopes: the selection
      * set and the inline fragments that hold it. A field is compared with the
-     * first of its key in each scope, so a scope is known by the position of
-     * its first field, and fragments that start together are one scope.
+     * first of its key and of each type in each scope, so a scope is known by
+     * the position of its first field, and fragments that start together are one
+     * scope.
      *
      * @param list<Selection> $selections
      * @param non-empty-list<int> $scopes
