@@ -6,6 +6,16 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- An object whose fields are all left out by `@skip` or `@include` is a `stdClass` in
+  `ExecutionResult::$data`, and the response of `toResponse()` has `{}` for it, for the
+  data as a whole too. Before, both were an empty array, which `json_encode()` writes as
+  `[]`. An empty list stays `[]`.
+- An operation with two fields of one response key that differ is refused when a fragment
+  on another object type holds the key first. Before, the conflict was not found, and the
+  first field that applied to the object answered.
+
 ### Documentation
 
 - The README, under *Compatibility*, ADR-007 and ADR-011 name what 6.1.0 refuses and 6.0.2

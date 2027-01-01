@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\GraphQL\Core\Execution;
 
 use KaririCode\GraphQL\Core\Error\GraphQLError;
+use stdClass;
 
 // ── Execution: ExecutionResult ───────────────────────────────────────
 // The response of one execution: data, errors, or both.
@@ -78,7 +79,11 @@ final readonly class ExecutionResult
         return $this->errors !== [];
     }
 
-    /** @return array{errors?: list<array<string, mixed>>, data?: array<string, mixed>|null} */
+    /**
+     * The response for json_encode(): an object without fields, the data included, is a stdClass, so it is not written as [].
+     *
+     * @return array{errors?: list<array<string, mixed>>, data?: array<string, mixed>|stdClass|null}
+     */
     public function toResponse(): array
     {
         $response = [];
@@ -88,7 +93,7 @@ final readonly class ExecutionResult
         }
 
         if ($this->executed) {
-            $response['data'] = $this->data;
+            $response['data'] = $this->data === [] ? new stdClass() : $this->data;
         }
 
         return $response;

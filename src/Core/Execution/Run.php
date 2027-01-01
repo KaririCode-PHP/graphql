@@ -25,6 +25,7 @@ use KaririCode\GraphQL\Core\Type\Notation;
 use KaririCode\GraphQL\Core\Type\ObjectType;
 use KaririCode\GraphQL\Exception\InvalidOutputValueException;
 use KaririCode\GraphQL\Exception\NullForNonNullFieldException;
+use stdClass;
 use Throwable;
 
 // ── Execution: Run ───────────────────────────────────────────────────
@@ -125,7 +126,12 @@ final class Run
             $pending = $pending || $value instanceof Pending;
         }
 
-        return $pending ? $this->gather($results) : $results;
+        return match (true) {
+            $pending => $this->gather($results),
+            // json_encode() writes [] for an empty array, where @skip and @include may leave an object without fields
+            $results === [] && $path !== [] => new stdClass(),
+            default => $results,
+        };
     }
 
     /**

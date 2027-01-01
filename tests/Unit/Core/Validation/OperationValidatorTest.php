@@ -373,6 +373,10 @@ final class OperationValidatorTest extends TestCase
         yield 'a conflict between an inner fragment and the fields around it' => [[$user($name), $post($id, new InlineFragment([new Field('title', alias: 'x')]))], 1];
         yield 'the same conflict in two sibling fragments' => [[$post(new Field('title', alias: 'x'), $id), $user($name, $id)], 2];
         yield 'three fields of one key, two of them different' => [[$user($name, $name, $id, $id)], 2];
+        yield 'a conflict behind a fragment on another type' => [[$post(new Field('title', alias: 'x')), $user($name), $user($id)], 1];
+        yield 'a conflict behind fragments on two other types' => [[$post(new Field('title', alias: 'x')), $user($name), $post(new Field('title', alias: 'x')), $user($name), $user($id), $post($id)], 2];
+        yield 'a field of every type against one of an object type' => [[$post(new Field('__typename', alias: 'x')), $user($name), new Field('__typename', alias: 'x')], 1];
+        yield 'the same field of every type behind a fragment on another type' => [[$post(new Field('__typename', alias: 'x')), $user(new Field('__typename', alias: 'x')), new Field('__typename', alias: 'x')], 0];
         yield 'object types that never apply to the same value' => [[$user($name, new InlineFragment([$name])), $post(new Field('title', alias: 'x'))], 0];
     }
 
