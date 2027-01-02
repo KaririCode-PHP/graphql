@@ -25,8 +25,9 @@ use KaririCode\GraphQL\Core\Type\ObjectType;
  * same value and may differ. A field that conflicts is reported once.
  * Simplified from the specification: the sub-selections of merged fields
  * and their response shapes are not compared (ADR-007). In each scope a
- * field is compared with the first of its key only, so a conflict may be
- * missed when that first field belongs to another object type.
+ * field is compared with the first of its key and type, and with the first
+ * of each type whose values may be its own: for an object type those are
+ * the interfaces and unions, for one of these every type.
  *
  * Preconditions: the operation is within the limits (LimitChecker ran):
  * the check recurses as deep as the fragments and the arguments nest.
@@ -79,6 +80,7 @@ final readonly class MergeChecker
         $fields = [];
         $this->flatten(parent: $parent, selections: $selections, scopes: [0], fields: $fields);
         $first = [];
+        $abstract = [];
 
         foreach ($fields as $entry) {
             [$field, $type, $scopes] = $entry;
@@ -87,13 +89,17 @@ final readonly class MergeChecker
 
             foreach ($scopes as $scope) {
                 $place = $scope . ':' . $key;
-                $seen = $first[$place] ?? [];
+                $id = spl_object_id($type);
                 // The first field of each type: a later one of its type that agrees with it conflicts with the same fields
-                $seen[spl_object_id($type)] ??= $entry;
-                $first[$place] = $seen;
+                $first[$place][$id] ??= $field;
+                if (!$type instanceof ObjectType) {
+                    $abstract[$place][$id] ??= $field;
+                }
 
-                foreach ($seen as [$other, $otherType]) {
-                    $conflict ??= $other === $field || self::areExclusive($type, $otherType) ? null : self::conflict($other, $field);
+                $others = $type instanceof ObjectType ? [$first[$place][$id], ...$abstract[$place] ?? []] : $first[$place];
+
+                foreach ($others as $other) {
+                    $conflict ??= self::conflict($other, $field);
                 }
             }
 
@@ -152,15 +158,13 @@ final readonly class MergeChecker
         }
     }
 
-    /** Two different object types never apply to the same value. */
-    private static function areExclusive(CompositeType $left, CompositeType $right): bool
-    {
-        return $left instanceof ObjectType && $right instanceof ObjectType && $left !== $right;
-    }
-
     /** Why two fields of one response key cannot merge, or null when they can. */
     private static function conflict(Field $first, Field $second): ?string
     {
+        if ($first === $second) {
+            return null;
+        }
+
         if ($first->name !== $second->name) {
             return "\"{$first->name}\" and \"{$second->name}\" are different fields";
         }

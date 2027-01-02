@@ -132,7 +132,22 @@ final class ExecutorTest extends TestCase
     public function theDefaultResolverReadsArraysArrayAccessAndPublicProperties(): void
     {
         $object = new class {
-            public string $visible = 'yes';
+            public string $visible {
+                get => 'yes';
+            }
+
+            public string $unselected {
+                get => throw new \LogicException('unexpected read');
+            }
+
+            /** It has no value to read. */
+            public string $writeOnly {
+                set(string $value) {
+                    $this->hidden = $value;
+                }
+            }
+
+            public string $unset;
 
             private string $hidden = 'no';
 
@@ -143,19 +158,19 @@ final class ExecutorTest extends TestCase
         };
         $schema = new Schema(new ObjectType('Query', [
             new FieldDefinition('settings', new ObjectType('Settings', [new FieldDefinition('theme', 'String'), new FieldDefinition('missing', 'String')]), resolver: static fn(): ArrayObject => new ArrayObject(['theme' => 'dark'])),
-            new FieldDefinition('object', new ObjectType('Thing', [new FieldDefinition('visible', 'String'), new FieldDefinition('hidden', 'String')]), resolver: static fn(): object => $object),
+            new FieldDefinition('object', new ObjectType('Thing', [new FieldDefinition('visible', 'String'), new FieldDefinition('hidden', 'String'), new FieldDefinition('writeOnly', 'String'), new FieldDefinition('unset', 'String')]), resolver: static fn(): object => $object),
             new FieldDefinition('scalarSource', new ObjectType('Wrapped', [new FieldDefinition('value', 'String')]), resolver: static fn(): string => 'just a string'),
             new FieldDefinition('fromRoot', 'String'),
         ]));
         $operation = new Operation(OperationType::Query, [
             new Field('settings', selectionSet: [new Field('theme'), new Field('missing')]),
-            new Field('object', selectionSet: [new Field('visible'), new Field('hidden')]),
+            new Field('object', selectionSet: [new Field('visible'), new Field('hidden'), new Field('writeOnly'), new Field('unset')]),
             new Field('scalarSource', selectionSet: [new Field('value')]),
             new Field('fromRoot'),
         ]);
 
         self::assertSame(
-            ['data' => ['settings' => ['theme' => 'dark', 'missing' => null], 'object' => ['visible' => 'yes', 'hidden' => null], 'scalarSource' => ['value' => null], 'fromRoot' => 'root value']],
+            ['data' => ['settings' => ['theme' => 'dark', 'missing' => null], 'object' => ['visible' => 'yes', 'hidden' => null, 'writeOnly' => null, 'unset' => null], 'scalarSource' => ['value' => null], 'fromRoot' => 'root value']],
             (new Executor($schema))->execute($operation, rootValue: ['fromRoot' => 'root value'])->toResponse(),
         );
     }
