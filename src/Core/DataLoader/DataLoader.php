@@ -197,6 +197,9 @@ final class DataLoader
 
     private function settle(int|string $key): mixed
     {
+        // clear() may have removed since load() what the key had then
+        $this->enqueue($key);
+
         if (array_key_exists($key, $this->queued)) {
             $this->dispatch();
         }

@@ -444,14 +444,26 @@ final class Run
         return $value === null ? throw NullForNonNullFieldException::nullReturned($position->field()) : $value;
     }
 
+    /** The public property of an object, and no other, because a `get` hook may cost a query or throw; null when it has no value to read. */
+    private static function property(mixed $source, string $name): mixed
+    {
+        if (!is_object($source) || !property_exists($source, $name)) {
+            return null;
+        }
+
+        $property = new \ReflectionProperty($source, $name);
+        $hasValue = $property->hasHook(\PropertyHookType::Get) || (!$property->isVirtual() && $property->isInitialized($source));
+
+        return $hasValue && $property->isPublic() && !$property->isStatic() ? $property->getValue($source) : null;
+    }
+
     /** The default resolver: an array key, an ArrayAccess offset or a public property of the field's name. */
     private static function read(mixed $source, string $name): mixed
     {
         return match (true) {
             is_array($source) => $source[$name] ?? null,
             $source instanceof ArrayAccess => $source->offsetExists($name) ? $source->offsetGet($name) : null,
-            is_object($source) => get_object_vars($source)[$name] ?? null,
-            default => null,
+            default => self::property($source, $name),
         };
     }
 }

@@ -249,7 +249,8 @@ $schema = new Schema(query: $query, mutation: $mutation, types: [$node, $role, $
 
 A field without a resolver reads the key of its name from an array or
 `ArrayAccess` source, or the public property of its name from an
-object; it never calls a method (ADR-001). An interface or union finds
+object, whose `get` hook runs only for a selected field; it never calls a
+method (ADR-001). An interface or union finds
 the object type of a value through `resolveType`, the possible types'
 `isTypeOf`, or a `__typename` key or property. The schema throws a
 `SchemaException` for a rule it breaks. A custom scalar refuses a value with
@@ -320,6 +321,8 @@ assert($batches === [[1, 2]]);                           // three posts, one bat
 The executor runs Deferred values after every field of the level has
 been resolved, so the authors of all posts load in one call. Results
 are cached per loader: create the loaders per request, in the context.
+After a write, `clear()` or `clearAll()` makes the next read load again, also
+one whose `Deferred` exists already.
 
 ## Errors in responses
 

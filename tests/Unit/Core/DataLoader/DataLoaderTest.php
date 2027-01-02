@@ -36,6 +36,21 @@ final class DataLoaderTest extends TestCase
     }
 
     #[Test]
+    public function aDeferredReloadsAKeyClearedBeforeSettlement(): void
+    {
+        $loader = $this->loader();
+        $loader->prime(1, 'old');
+        $one = $loader->load(1);
+        $loader->clear(1);
+        self::assertSame('user 1', $one->run());
+
+        $many = $loader->loadMany([1, 2]);
+        $loader->dispatch();
+        $loader->clearAll();
+        self::assertSame(['user 1', 'user 2'], $many->run());
+    }
+
+    #[Test]
     public function loadedKeysComeFromTheCache(): void
     {
         $loader = $this->loader();

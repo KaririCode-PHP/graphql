@@ -6,6 +6,17 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The default resolver reads only the property of the field. It read every public property
+  of the object, so the `get` hooks of fields that nobody asked for ran too, and when one of them
+  threw, all the fields of the object were null.
+- A `Deferred` of `DataLoader` loads its key again when `clear()` or `clearAll()` removed it after
+  `load()`. It gave null.
+- Checking which fields merge no longer compares those of two different object types, which never
+  apply to the same value. The time grew with the number of types: 847 ms for an operation of 9 KB over
+  400 of them.
+
 ### Changed
 
 - An object whose fields are all left out by `@skip` or `@include` is a `stdClass` in
