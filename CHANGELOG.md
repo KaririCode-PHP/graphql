@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.1.1] — 2027-01-02
+
 ### Fixed
 
 - The default resolver reads only the property of the field. It read every public property
