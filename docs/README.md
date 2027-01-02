@@ -42,7 +42,7 @@ kariricode/router ◄── GraphQLNormalizer: GRAPHQL_QUERY | GRAPHQL_MUTATION 
 | [ADR-011](adr/ADR-011-what-the-limits-count.md) | What the limits count: fragments, values, variable types and names; arguments coerced once |
 | [ADR-012](adr/ADR-012-how-much-the-errors-of-a-response-hold.md) | How much the errors of a response hold: names, messages, number |
 | [SPEC-001](spec/SPEC-001-graphql-architecture.md) | Component specification |
-| [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Gate results of 6.1.0 against Specification 4.11.0 |
+| [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Gate results of 6.1.1 against Specification 4.11.0 |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Quality record of 5.0.0 against Specification 4.6.0 |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

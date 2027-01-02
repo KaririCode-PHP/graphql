@@ -539,7 +539,7 @@ composer perf-cachegrind  # instruction counts of the lanes graphql-query and gr
 
 - [SPEC-001: KaririCode\GraphQL 6.0](docs/spec/SPEC-001-graphql-architecture.md)
 - [Architecture decision records](docs/adr) (12)
-- [QD-V4110-COMPLIANCE: kariricode/graphql 6.1.0](docs/quality/QD-V4110-COMPLIANCE.md)
+- [QD-V4110-COMPLIANCE: kariricode/graphql 6.1.1](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/graphql](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/graphql](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/graphql 4.0.0](docs/quality/QD-V433-COMPLIANCE.md)

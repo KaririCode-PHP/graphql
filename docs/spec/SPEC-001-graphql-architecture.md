@@ -1,6 +1,6 @@
 # SPEC-001: KaririCode\GraphQL 6.0
 
-- **Version:** 6.1.0 (first written for 6.0.0)
+- **Version:** 6.1.1 (first written for 6.0.0)
 - **Standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1 (Core); OWASP ASVS 5.0 level 2; GraphQL October 2021
 - **Error code block:** GQL 2600–2699 (ADR-004, ADR-009)
 
